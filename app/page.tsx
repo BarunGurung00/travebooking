@@ -10,6 +10,7 @@ import {
   Footprints,
   Map,
   HotelIcon,
+  Sparkles
 } from "lucide-react";
 
 type TabKey =
@@ -17,7 +18,7 @@ type TabKey =
   | "hotels"
   | "treks"
   | "transports"
-  | "guides"
+  | "plan-with-ai"
   | "permits";
 
 type TabConfig = {
@@ -58,11 +59,11 @@ const TABS: TabConfig[] = [
     route: "/Transport",
   },
   {
-    key: "guides",
-    label: "Guides",
-    icon: Map,
-    heading: "Hire licensed trekking guides",
-    route: "/Guides",
+    key: "plan-with-ai",
+    label: "Plan with AI",
+    icon: Sparkles,   // or Bot, or Compass — pick from lucide-react
+    heading: "Plan your Nepal trip with AI",
+    route: "/PlanWithAI",
   },
   {
     key: "permits",
@@ -95,12 +96,12 @@ const DIRECTORY = [
     copy: "Tourist buses and mountain flights.",
   },
   {
-    href: "/Guides",
-    title: "Guides",
-    copy: "Licensed guides by region.",
+    href: "/PlanWithAI",
+    title: "Plan with AI",
+    copy: "AI-powered trip planning.",
   },
   {
-    href: "/Permits",
+    href: "/Nepal-Permits",
     title: "Permits",
     copy: "TIMS and national park entry.",
   },

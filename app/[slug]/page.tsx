@@ -8,6 +8,7 @@ import PoiCard from "@/app/components/poi/PoiCard";
 import EmptySection from "@/app/components/EmptySection";
 import PoiHero from "@/app/components/poi/PoiHero";
 import PoiInfo from "@/app/components/poi/PoiInfo";
+import TrekDetail from "@/app/components/poi/TrekDetail";
 import ReviewForm from "@/app/components/review/ReviewForm";
 import ReviewList, { type ReviewWithUser } from "@/app/components/review/ReviewList";
 
@@ -32,7 +33,6 @@ export default async function CatchAllPage({
     return renderGeoPage(geoMatch);
   }
 
-  // Neither format
   notFound();
 }
 
@@ -133,9 +133,14 @@ async function renderPoiPage(match: RegExpMatchArray) {
 
   const poi = await prisma.poi.findUnique({
     where: { poiId: poiIdNum },
-    include: { geo: true },
+    include: { geo: true, trekDetail: true },
   });
   if (!poi) notFound();
+
+  if (poi.slug !== slug) {
+    const catTitle = poiCategoryKey(poi.category);
+    redirect(`/${catTitle}_Review-g${poi.geo.geoId}-d${poi.poiId}-${poi.slug}`);
+  }
 
   const reviews = await prisma.review.findMany({
     where: { poiId: poiIdNum },
@@ -147,11 +152,20 @@ async function renderPoiPage(match: RegExpMatchArray) {
     },
   });
 
-  if (poi.slug !== slug) {
-    const catTitle = poiCategoryKey(poi.category);
-    redirect(`/${catTitle}_Review-g${poi.geo.geoId}-d${poi.poiId}-${poi.slug}`);
+  // ─── TREK BRANCH ───
+  if (poi.category === "trek" && poi.trekDetail) {
+    return (
+      <>
+        <TrekDetail poi={poi as any} />
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          <ReviewForm poiId={poi.poiId} />
+          <ReviewList reviews={reviews as ReviewWithUser[]} />
+        </div>
+      </>
+    );
   }
 
+  // ─── GENERIC POI ───
   const geo = {
     geoId: poi.geo.geoId,
     parentId: poi.geo.parentId,

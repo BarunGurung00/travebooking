@@ -94,6 +94,7 @@ model Poi {
   
   reviews     Review[]
   wishlist Wishlist[]
+  trekDetail  TrekDetail? 
 
   @@unique([geoId, slug])
   @@index([geoId, category])
@@ -167,3 +168,30 @@ model Wishlist {
   @@index([userId])
   @@index([poiId])
 }
+
+
+model TrekDetail {
+  id                  Int      @id @default(autoincrement())
+  poiId               Int      @unique
+  poi                 Poi      @relation(fields: [poiId], references: [poiId], onDelete: Cascade)
+
+  durationDays        Int
+  difficulty          String
+  maxAltitudeM        Int
+  distanceKm          Float?
+  startPoint          String
+  endPoint            String
+  bestSeasons         Json
+  accommodationType   String?
+  routeSummary        String?  @db.Text
+  itinerary           Json?
+  requiredPermitSlugs Json?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([difficulty])
+  @@index([durationDays])
+  @@index([maxAltitudeM])
+}
+

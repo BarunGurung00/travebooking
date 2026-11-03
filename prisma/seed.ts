@@ -8,16 +8,19 @@ import { seedRestrictedAreas } from "./seeds/permit/restricted-areas";
 import { seedLocalMunicipality } from "./seeds/permit/local-municipality";
 import { seedClimbing } from "./seeds/permit/climbing";
 import { seedSpecialClearances } from "./seeds/permit/special-clearances";
+import { seedTreks } from "./seeds/poi/treks";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("🌱 Seeding database...\n");
 
-  await seedGeos(prisma);              // 1. Geos must come first
-  await seedPois(prisma);              // 2. POIs need geos
-  await seedCategories(prisma);        // 3. Permit categories
-  await seedVisaTims(prisma);          // 4. Permit subcategory → permits
+  await seedGeos(prisma);              // 1. Geos first — everything else depends
+  await seedPois(prisma);              // 2. Base POIs (hotels, restaurants, etc.)
+  await seedTreks(prisma);             // 3. Treks (Poi + TrekDetail)
+
+  await seedCategories(prisma);        // 4. Permit tree — independent of POIs
+  await seedVisaTims(prisma);
   await seedNationalParks(prisma);
   await seedRestrictedAreas(prisma);
   await seedLocalMunicipality(prisma);

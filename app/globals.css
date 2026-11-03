@@ -1,3 +1,9 @@
+@property --ai-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
 @import "tailwindcss";
 
 html,
@@ -5,4 +11,73 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
+}
+
+@property --ai-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes ai-border-orbit {
+  0% {
+    --ai-angle: 0deg;
+  }
+  100% {
+    --ai-angle: 360deg;
+  }
+}
+
+@keyframes ai-glow-pulse {
+  0%, 100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+.ai-glow {
+  position: relative;
+  background:
+    linear-gradient(#f8f9fa, #f8f9fa) padding-box,
+    conic-gradient(
+      from var(--ai-angle),
+      #e2e8f0 0deg,
+      #e2e8f0 300deg,
+      #0ea5e9 340deg,
+      #a855f7 360deg
+    ) border-box;
+  border: 1.5px solid transparent;
+  animation:
+    ai-border-orbit 3s linear infinite,
+    ai-glow-pulse 2s ease-in-out infinite;
+}
+
+.ai-glow:hover {
+  background:
+    linear-gradient(#d1d5db, #d1d5db) padding-box,
+    conic-gradient(
+      from var(--ai-angle),
+      #cbd5e1 0deg,
+      #cbd5e1 300deg,
+      #0ea5e9 340deg,
+      #a855f7 360deg
+    ) border-box;
+}
+
+@keyframes ai-sparkle-glow {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 0px rgba(14, 165, 233, 0));
+  }
+  50% {
+    transform: scale(1.15) rotate(10deg);
+    filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.8));
+  }
+}
+
+.ai-sparkle {
+  animation: ai-sparkle-glow 4s ease-in-out infinite;
+  transform-origin: center;
 }
