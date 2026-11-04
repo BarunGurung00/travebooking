@@ -38,21 +38,21 @@ export default async function TreksPage() {
 
   return (
     <div className="flex flex-col">
-      <section className="bg-slate-600 text-white relative py-16">
+            <section className="bg-slate-900 text-white relative py-24">
         <div
-          className="absolute inset-0 bg-cover bg-center opacity-35"
+          className="absolute inset-0 bg-cover bg-center opacity-50"
           style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1920&q=80')`,
+            backgroundImage: `url('https://images.unsplash.com/photo-1602479623676-86b0ca2449e3?q=80&w=2070&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D')`,
           }}
         />
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mt-5">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mt-4">
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold bg-sky-500/20 text-sky-400 border border-sky-500/30 mb-3">
             Nepal Treks
           </span>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight">
             Trek Nepal — <span className="text-sky-400">{treks.length} routes</span>
           </h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-xl mx-auto">
+          <p className="mt-2 text-sm sm:text-base text-slate-200 max-w-xl mx-auto">
             From 4-day sunrise hikes to 21-day high-pass expeditions.
           </p>
         </div>

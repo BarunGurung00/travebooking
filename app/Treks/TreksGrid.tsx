@@ -118,8 +118,8 @@ export default function TreksGrid({ treks, regions }: Props) {
         regions={regions.map((r) => ({ geoId: r.geoId, name: r.name }))}
       />
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex items-center justify-between mb-6">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
             All Treks{" "}
             <span className="text-slate-400 font-bold text-base">({filtered.length})</span>

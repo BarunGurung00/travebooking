@@ -66,8 +66,8 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Lukla → Phakding → Namche Bazaar → Tengboche → Dingboche → Lobuche → Gorak Shep → EBC → return via Pheriche.",
-      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-municipality", "tims-card"],
-    },
+      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-pasang-lhamu", "e-tims-registration"],
+    }
   },
   {
     poiId: 100002,
@@ -95,7 +95,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Lukla → Phakding → Namche → Syangboche (Hotel Everest View) → Khumjung → return.",
-      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-municipality", "tims-card"],
+      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-pasang-lhamu", "e-tims-registration"],
     },
   },
   {
@@ -124,7 +124,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Lukla → Phakding → Namche → Dole → Machhermo → Gokyo → Gokyo Ri → return via Dole.",
-      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-municipality", "tims-card"],
+      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-pasang-lhamu", "e-tims-registration"],
     },
   },
   {
@@ -153,7 +153,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Lukla → Namche → Thame → Renjo La → Gokyo → Cho La → Lobuche → EBC → Kongma La → Chukhung → return.",
-      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-municipality", "tims-card"],
+      requiredPermitSlugs: ["sagarmatha-national-park", "khumbu-pasang-lhamu", "e-tims-registration"],
     },
   },
   {
@@ -184,9 +184,9 @@ const TREKS: TrekSeed[] = [
         "Lukla → Namche → Tengboche → Dingboche → Chukhung → Island Peak Base Camp → summit → return.",
       requiredPermitSlugs: [
         "sagarmatha-national-park",
-        "khumbu-municipality",
-        "tims-card",
-        "nma-climbing-permit",
+        "khumbu-pasang-lhamu",
+        "e-tims-registration",
+        "nma-trekking-peak",
       ],
     },
   },
@@ -218,7 +218,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Besisahar → Chame → Manang → Yak Kharka → Thorong La → Muktinath → Jomsom → return.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
   {
@@ -247,7 +247,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Nayapul → Jhinu Danda → Bamboo → Deurali → MBC → ABC → return via Jhinu.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
   {
@@ -275,7 +275,7 @@ const TREKS: TrekSeed[] = [
       bestSeasons: ["Spring (Mar–May)", "Autumn (Sep–Nov)", "Winter (Dec–Feb)"],
       accommodationType: "Teahouse",
       routeSummary: "Nayapul → Tikhedhunga → Ghorepani → Poon Hill sunrise → Tadapani → return.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
   {
@@ -304,7 +304,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Kande → Forest Camp → Low Camp → High Camp → Mardi Himal BC → return via Siding.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
   {
@@ -332,7 +332,7 @@ const TREKS: TrekSeed[] = [
       bestSeasons: ["Spring (Mar–May)", "Autumn (Sep–Nov)", "Winter (Dec–Feb)"],
       accommodationType: "Teahouse",
       routeSummary: "Nayapul → Ulleri → Ghorepani → Poon Hill → Ghandruk → return.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
 
@@ -363,7 +363,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Jomsom → Kagbeni → Chele → Syangboche → Ghami → Lo Manthang → return via same route.",
-      requiredPermitSlugs: ["upper-mustang-restricted-area", "acap", "tims-card"],
+      requiredPermitSlugs: ["upper-mustang", "annapurna-conservation-area", "e-tims-registration"],
     },
   },
 
@@ -394,7 +394,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Koto → Meta → Phu → Nar → Kang La → Ngawal → Manang → return via Besisahar.",
-      requiredPermitSlugs: ["nar-phu-restricted-area", "acap", "tims-card"],
+      requiredPermitSlugs: ["nar-phu-valley", "annapurna-conservation-area", "e-tims-registration"],
     },
   },
   {
@@ -423,7 +423,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Besisahar → Chame → Manang → Khangsar → Tilicho Base Camp → Tilicho Lake → return.",
-      requiredPermitSlugs: ["acap", "tims-card"],
+      requiredPermitSlugs: ["annapurna-conservation-area", "e-tims-registration"],
     },
   },
 
@@ -454,7 +454,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Syabrubesi → Lama Hotel → Langtang Village → Kyanjin Gompa → Kyanjin Ri → return.",
-      requiredPermitSlugs: ["langtang-national-park", "tims-card"],
+      requiredPermitSlugs: ["langtang-national-park", "e-tims-registration"],
     },
   },
   {
@@ -483,7 +483,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Dhunche → Sing Gompa → Laurebina → Gosainkunda → cross Lauribina La → return or descend to Sundarijal.",
-      requiredPermitSlugs: ["langtang-national-park", "tims-card"],
+      requiredPermitSlugs: ["langtang-national-park", "e-tims-registration"],
     },
   },
   {
@@ -512,7 +512,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Sundarijal → Chisapani → Kutumsang → Tharepati → Tarkeghyang → Sermathang → Melamchi.",
-      requiredPermitSlugs: ["langtang-national-park", "tims-card"],
+      requiredPermitSlugs: ["langtang-national-park", "e-tims-registration"],
     },
   },
 
@@ -543,7 +543,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Soti Khola → Jagat → Deng → Namrung → Samagaun → Samdo → Larkya La → Dharapani.",
-      requiredPermitSlugs: ["manaslu-restricted-area", "tims-card", "acap"],
+      requiredPermitSlugs: ["manaslu", "e-tims-registration", "annapurna-conservation-area"],
     },
   },
   {
@@ -572,7 +572,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse",
       routeSummary:
         "Soti Khola → Machha Khola → Jagat → Lokpa → Chumling → Chhokangparo → Mu Gompa → return.",
-      requiredPermitSlugs: ["tsum-valley-restricted-area", "manaslu-restricted-area", "tims-card"],
+      requiredPermitSlugs: ["tsum-valley", "manaslu", "e-tims-registration"],
     },
   },
 
@@ -603,7 +603,7 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse + Camping",
       routeSummary:
         "Suketar → Mitlung → Chirwa → Amjilosa → Ghunsa → Kanchenjunga North BC → Sele Le → Kanchenjunga South BC → return.",
-      requiredPermitSlugs: ["kanchenjunga-restricted-area", "tims-card"],
+      requiredPermitSlugs: ["kanchenjunga", "kanchenjunga-conservation-area", "e-tims-registration"],
     },
   },
 
@@ -634,13 +634,27 @@ const TREKS: TrekSeed[] = [
       accommodationType: "Teahouse + Camping",
       routeSummary:
         "Suketar → Taplejung → Kanchenjunga Conservation Area loop → return via Basantapur.",
-      requiredPermitSlugs: ["kanchenjunga-restricted-area", "tims-card"],
+      requiredPermitSlugs: ["kanchenjunga", "kanchenjunga-conservation-area", "e-tims-registration"],
     },
   },
 ];
 
 export async function seedTreks(prisma: PrismaClient) {
   console.log(`\n🥾 Seeding ${TREKS.length} treks + TrekDetail rows...`);
+
+  // Validate every requiredPermitSlugs entry resolves to a real Permit
+  const allSlugs = new Set(TREKS.flatMap((t) => t.detail.requiredPermitSlugs ?? []));
+  const existing = await prisma.permit.findMany({
+    where: { slug: { in: Array.from(allSlugs) }, type: "permit" },
+    select: { slug: true },
+  });
+  const existingSet = new Set(existing.map((p) => p.slug));
+  const missing = Array.from(allSlugs).filter((s) => !existingSet.has(s));
+  if (missing.length > 0) {
+    throw new Error(
+      `Unknown permit slugs in trek seeds:\n  ${missing.join("\n  ")}\nFix these before re-running.`
+    );
+  }
 
   await prisma.$transaction(async (tx) => {
     for (const trek of TREKS) {
@@ -702,7 +716,7 @@ export async function seedTreks(prisma: PrismaClient) {
         },
       });
     }
-  });
+  }, { timeout: 30000 });
 
   console.log(`✅ Seeded ${TREKS.length} treks.`);
 }

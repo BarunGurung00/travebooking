@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Star, Mountain } from "lucide-react";
 import WishlistButton from "@/app/components/wishlist/WishlistButton";
@@ -24,28 +27,40 @@ type TrekCardProps = {
 export default function TrekCard({ poi, regionName }: TrekCardProps) {
   const href = `/Trek_Review-g${poi.geoId}-d${poi.poiId}-${poi.slug}`;
   const detail = poi.trekDetail;
-  const imagePath = `/treks/${poi.slug}.jpg`;
+  const imagePath = `/treks/${poi.slug}-1.webp`;
+  const [imageFailed, setImageFailed] = useState(false);
 
   return (
-    <div className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200 hover:shadow-xl transition-shadow">
+    <div className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300">
       <Link href={href} className="block">
         <div className="relative aspect-[16/10] bg-gradient-to-br from-slate-300 to-slate-500 overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={imagePath}
-            alt={poi.name}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-          />
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <span className="text-white text-2xl font-extrabold drop-shadow-lg px-4 text-center">
-              {poi.name}
-            </span>
-          </div>
+          {!imageFailed && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={imagePath}
+              alt={poi.name}
+              className="w-full h-full object-cover"
+              onError={() => setImageFailed(true)}
+            />
+          )}
+
+          {/* Name overlay only when image missing/failed */}
+          {imageFailed && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <span className="text-white text-2xl font-extrabold drop-shadow-lg px-4 text-center">
+                {poi.name}
+              </span>
+            </div>
+          )}
+
           <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-xs font-bold bg-white/95 text-slate-800 shadow">
             {regionName}
+          </div>
+
+          <div className="absolute inset-0 flex items-end justify-end p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
+            <span className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-900/90 text-white shadow-lg">
+              View trek →
+            </span>
           </div>
         </div>
       </Link>

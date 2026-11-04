@@ -34,7 +34,7 @@ export default function TrekFilterBar({ filters, onChange, regions }: Props) {
     <>
       {/* Desktop */}
       <div className="hidden md:block sticky top-16 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-2 flex-wrap">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1 flex items-center gap-2 flex-wrap">
           <select
             value={filters.region}
             onChange={(e) => update({ region: e.target.value })}
