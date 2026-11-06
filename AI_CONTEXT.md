@@ -1,4 +1,3 @@
-markdown
 # AI_CONTEXT.md — MyHimalayanTrip Project Handoff
 
 This file is the source of truth for any AI session working on this project.
@@ -809,4 +808,3 @@ text
 | Section 12 | Added Vercel `postinstall` fix + reverse relation fix |
 | Section 14 | Updated to deployed state |
 | No incident narrative | No force-reset stories, no password rotations, no "we broke X" |
-

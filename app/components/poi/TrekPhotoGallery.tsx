@@ -30,6 +30,12 @@ export default function TrekPhotoGallery({ slug, name }: { slug: string; name: s
         setAvailable(sorted);
         if (sorted.length > 0) setCurrent(sorted[0]);
         setLoaded(true);
+
+        // Preload all images immediately to prevent "ghosting" when clicking next
+        sorted.forEach((n) => {
+          const img = new window.Image();
+          img.src = `/treks/${slug}-${n}.webp`;
+        });
       }
     });
     return () => { cancelled = true; };
@@ -51,14 +57,14 @@ export default function TrekPhotoGallery({ slug, name }: { slug: string; name: s
   if (loaded && available.length === 0) {
     return (
       <div className="absolute inset-0 bg-cover bg-center pointer-events-none"
-           style={{ backgroundImage: `url('https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1920&q=80')` }} />
+        style={{ backgroundImage: `url('https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1920&q=80')` }} />
     );
   }
 
   return (
     <div className={`transition-all duration-300 ${expanded ? "fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center backdrop-blur-sm" : "absolute inset-0"}`}>
-      
-      {/* Background / Main Image (opacity-100 for clear images) */}
+
+      {/* Background / Main Image */}
       <div className="relative w-full h-full opacity-100">
         {available.map((n) => (
           <img
@@ -69,6 +75,11 @@ export default function TrekPhotoGallery({ slug, name }: { slug: string; name: s
           />
         ))}
       </div>
+
+      {/* Cinematic Dark Gradient for Text Readability (only when not expanded) */}
+      {!expanded && (
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/10 to-transparent pointer-events-none" />
+      )}
 
       {/* Trigger Button (only when not expanded) */}
       {!expanded && loaded && available.length > 0 && (
@@ -87,7 +98,7 @@ export default function TrekPhotoGallery({ slug, name }: { slug: string; name: s
           <button onClick={() => setExpanded(false)} className="absolute top-6 right-6 z-50 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white backdrop-blur transition">
             <X className="w-6 h-6" />
           </button>
-          
+
           {available.length > 1 && (
             <>
               <button onClick={prev} className="absolute left-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white backdrop-blur transition">

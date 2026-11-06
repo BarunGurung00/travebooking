@@ -10,7 +10,8 @@ import {
   Footprints,
   Map,
   HotelIcon,
-  Sparkles
+  Sparkles,
+  PlaneIcon
 } from "lucide-react";
 
 type TabKey =
@@ -39,10 +40,10 @@ const TABS: TabConfig[] = [
   },
   {
     key: "hotels",
-    label: "Hotels",
-    icon: HotelIcon,
-    heading: "Accommodations across Nepal",
-    route: "/Hotels",
+    label: "Flights",
+    icon: PlaneIcon,
+    heading: "Flight across Nepal",
+    route: "/Flights",
   },
   {
     key: "treks",

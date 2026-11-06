@@ -78,6 +78,10 @@ body {
 }
 
 .ai-sparkle {
-  animation: ai-sparkle-glow 4s ease-in-out infinite;
+  animation: ai-sparkle-glow 3s ease-in-out infinite;
   transform-origin: center;
+}
+
+.text-shadow-crisp {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.9);
 }

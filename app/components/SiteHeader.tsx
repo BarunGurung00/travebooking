@@ -34,9 +34,9 @@ export default function SiteHeader() {
             <span>Plan with AI</span>
           </Link>
           <Link href="/Destinations" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Destinations</Link>
-          <Link href="/Hotels" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Hotels</Link>
+          <Link href="/Flights" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Flights</Link>
           <Link href="/Treks" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Treks</Link>
-          <Link href="/Transport" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Transport</Link>
+          {/* <Link href="/Transport" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Transport</Link> */}
           <Link href="/Nepal-Permits" className="text-sm font-bold text-slate-700 hover:text-sky-600 px-3 py-2 rounded-2xl hover:bg-slate-200 transition-colors">Permits</Link>
         </nav>
 

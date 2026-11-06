@@ -5,6 +5,7 @@ import SiteHeader from "./components/SiteHeader";
 import SiteFooter from "./components/SiteFooter";
 import { WishlistProvider } from "./components/wishlist/WishlistProvider";
 import "./globals.css";
+import Script from "next/script";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -41,6 +42,7 @@ export default function RootLayout({
             </div>
           </WishlistProvider>
         </SessionProvider>
+       
       </body>
     </html>
   );
