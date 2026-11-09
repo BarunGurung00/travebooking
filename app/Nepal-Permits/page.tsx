@@ -154,9 +154,9 @@ export default async function NepalPermitsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-10 pb-20">
           {/* STICKY TOC */}
           <aside className="hidden lg:block">
-            <div className="sticky top-40">
+            <div className="sticky top-35">
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 max-h-[calc(100vh-11rem)] overflow-y-auto">
-                <h2 className="text-xs font-black uppercase tracking-widest text-slate-500 mb-3">
+                <h2 className="text-m font-black uppercase tracking-widest text-slate-500 mb-3">
                   Table of Contents
                 </h2>
                 <ul className="space-y-1">

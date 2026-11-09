@@ -87,12 +87,12 @@ export default function AuthButtons() {
             </Link>
 
             <Link
-              href="/Trips"
+              href="/Profile/plans"
               onClick={() => setOpen(false)}
               className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors"
             >
               <Map className="w-4 h-4" />
-              Trips
+              My Trips
             </Link>
 
             <Link

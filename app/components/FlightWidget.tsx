@@ -14,7 +14,7 @@ export default function FlightWidget() {
     const iframe = document.createElement("iframe");
     iframe.style.width = "100%";
     // Set the initial height directly on the iframe
-    iframe.style.height = "440px"; 
+    iframe.style.height = "420px"; 
     iframe.style.transition = "height 0.4s ease";
     iframe.style.border = "none";
     iframe.style.borderRadius = "1.5rem";
@@ -37,6 +37,7 @@ export default function FlightWidget() {
           <body>
             <div id="tpwl-search"></div>
             <div id="tpwl-tickets"></div>
+            
             <script>
               (function () {
                 var script = document.createElement("script");
@@ -85,8 +86,8 @@ export default function FlightWidget() {
 
   return (
     <div 
-      className={`bg-white rounded-3xl shadow-2xl border border-slate-200 p-2 sm:p-4 w-full transition-all duration-500 ease-in-out ${
-        hasResults ? "min-h-[1100px]" : "min-h-[340px]"
+      className={`bg-white rounded-3xl shadow-2xl border border-slate-200 p-4 sm:p-4 w-full transition-all duration-500 ease-in-out ${
+        hasResults ? "min-h-[1100px]" : "min-h-[420px]"
       }`}
     >
       <div ref={containerRef} className="w-full h-full" />

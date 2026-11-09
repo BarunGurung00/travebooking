@@ -17,10 +17,13 @@ model User {
   role          String    @default("traveler")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+
   accounts      Account[]
   reviews       Review[]
   sessions      Session[]
-  wishlist Wishlist[]
+  wishlist      Wishlist[]
+  savedPlans    SavedPlan[]
+
 }
 
 model Account {
@@ -169,7 +172,6 @@ model Wishlist {
   @@index([poiId])
 }
 
-
 model TrekDetail {
   id                  Int      @id @default(autoincrement())
   poiId               Int      @unique
@@ -195,3 +197,15 @@ model TrekDetail {
   @@index([maxAltitudeM])
 }
 
+model SavedPlan {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title          String   @default("My Nepal Trip")
+  itinerary      Json     // The final Map/Timeline data
+  contextSummary String?  @db.Text // Optional summary of the chat
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

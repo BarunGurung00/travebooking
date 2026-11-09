@@ -42,7 +42,13 @@ export default function RootLayout({
             </div>
           </WishlistProvider>
         </SessionProvider>
-       
+        
+        {/* Expedia Script */}
+        <Script
+          id="expedia-widgets-script"
+          src="https://creator.expediagroup.com/products/widgets/assets/eg-widgets.js"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );
