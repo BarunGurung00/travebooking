@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 
-const deepseek = new OpenAI({
-  baseURL: "https://api.deepseek.com",
-  apiKey: process.env.DEEPSEEK_API_KEY,
-});
-
 export async function POST(req: Request) {
+
+  const deepseek = new OpenAI({
+    baseURL: "https://api.deepseek.com",
+    apiKey: process.env.DEEPSEEK_API_KEY,
+  });
+
   try {
     const { messages } = await req.json();
 
@@ -76,7 +77,7 @@ If you have all 5 pillars and are ready to generate the plan:
     });
 
     const responseContent = completion.choices[0].message.content;
-    
+
     // Safely parse the JSON, with fallback if it fails
     let parsedData = {
       chat_reply: "I lost my train of thought. Could you repeat that?",
@@ -99,8 +100,8 @@ If you have all 5 pillars and are ready to generate the plan:
   } catch (error: any) {
     console.error("AI Error Details:", error?.message || error);
     return NextResponse.json(
-      { 
-        chat_reply: "I hit a small snag connecting to the planning server. Please try again.", 
+      {
+        chat_reply: "I hit a small snag connecting to the planning server. Please try again.",
         quickReplies: [],
         isReadyForItinerary: false,
         itinerary: []
