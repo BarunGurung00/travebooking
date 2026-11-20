@@ -1,186 +1,321 @@
-# AI_CONTEXT_PLANWITH_AI.md — PlanWithAI Feature Context
+# PlanWithAI — Architecture, Data & Behaviour
 
-This document explains the architecture, logic, and data flow for the MyHimalayanTrip AI Travel Planner.
+Everything from the planner page through AI chat, saving, editing and viewing an
+itinerary. Read this before touching any part of the itinerary feature.
 
-**Last updated:** 2026-11-09
-
----
-
-## 1. FEATURE OVERVIEW
-
-**What it does:** An AI-powered travel planner that interviews the user, generates a custom day-by-day itinerary for Nepal, plots the days on a Mapbox map, and allows the user to save the plan to their profile.
-
-**Models used:** DeepSeek (`deepseek-flash`) via the OpenAI SDK.
-
-**Architecture:** Split-screen UI (Chat on Left, Canvas on Right).
+**Last updated:** 2026-11-20
 
 ---
 
-## 2. FILE STRUCTURE
+## 1. Scope
+
+One canonical itinerary exists. It can be created three ways, and every path
+produces the **same data shape** so it can be viewed, edited, cloned and deleted
+identically.
+
+| Entry point | What happens |
+|---|---|
+| `/PlanWithAI` → prompt | AI interview → itinerary → chat pane → save |
+| Trek page → **Personalize** | opens the editor on an **unsaved** copy of the trek's demo |
+| `/PlanWithAI` → **Ready-made plans** | opens the editor on an **unsaved** sample trip |
+
+> Nothing is written to the database until the user either **changes something**
+> (→ draft) or presses **Save** (→ saved plan).
+
+---
+
+## 2. File map
+
+```
 app/
-├── PlanWithAI/
-│ ├── page.tsx ← Landing page (search box + inspiration cards)
-│ └── chat/
-│ └── [id]/
-│ └── page.tsx ← The main AI chat interface
-├── Profile/
-│ └── plans/
-│ ├── page.tsx ← "My Trips" (list of saved plans)
-│ └── [id]/
-│ └── page.tsx ← Read-only view of a saved trip
-├── api/
-│ ├── ai/chat/route.ts ← DeepSeek API call + System Prompt
-│ └── plans/save/route.ts ← Saves itinerary to database
-└── components/
-└── plans/
-└── SavedPlanView.tsx ← Read-only Map + Timeline component
-
-text
+  PlanWithAI/
+    page.tsx                     planner: prompt box, dates/travellers pills,
+                                 recents, ready-made samples, chats drawer
+    chat/[id]/page.tsx           the conversation + itinerary pane + map
+  Profile/plans/
+    page.tsx                     "My Saved Plans" (server) → PlanCard
+    [id]/page.tsx                read-only view (server) → SavedPlanView
+    [id]/edit/page.tsx           server loader (auth + prisma + normalise)
+    [id]/edit/ItineraryEditorClient.tsx   the editor (all editing logic)
+    new/edit/page.tsx            ?trek=<poiId> or ?sample=<slug>, writes nothing
+  api/
+    ai/chat/route.ts             DeepSeek call, prompt, persistence, images
+    chats/route.ts               GET list · POST upsert
+    chats/[id]/route.ts          GET one · DELETE (never touches the plan)
+    plans/route.ts               GET list · POST create
+    plans/[id]/route.ts          PUT update · DELETE
+    plans/save/route.ts          AI-plan save (idempotent by sourceChatId)
+lib/
+  itinerary.ts                   normalise / serialise / sort (canonical shape)
+  planCover.ts                   cover pools + region boxes (client-safe)
+  planCoverServer.ts             cover resolution with fs checks (server only)
+  stopImage.ts                   stop photo → Mapbox thumbnail → fallback
+  placeSearch.ts                 Mapbox + Wikipedia merged place search
+  wikiImage.ts                   Wikipedia lead image, HEAD-validated
+  contextPack.ts                 REFERENCE DATA for the prompt (permits, transport)
+app/components/
+  plans/PlanCover · DayThumb · CoverPicker · ConfirmDelete · PlanCard
+  plans/dayMarkers.ts            numbered day pins, stop dots, popups
+  ai/ChatsDrawer.tsx             conversation list
+  itinerary/*                    modals, block menu, reorder sheet, trek editor
+app/data/
+  ebc-itinerary.ts               canonical types + helpers (addDays, formatDayDate)
+  sample-plans.ts                the four ready-made trips
+```
 
 ---
 
-## 3. THE URL FLOW
+## 3. Canonical data
 
-1. **Landing (`/PlanWithAI`):** User types a prompt (e.g., "3 days in Pokhara").
-2. **Redirect:** Generates a `crypto.randomUUID()` (e.g., `abc123`), saves the prompt to `localStorage` under `mht_prompt_abc123`, and redirects to `/PlanWithAI/chat/abc123?view=chat`.
-3. **Chat Page:** Loads the draft from `localStorage` using the `id`.
-4. **Save:** Redirects to `/Profile/plans`.
-5. **View Saved:** Clicking a saved card goes to `/Profile/plans/[id]`.
+### 3.1 Day and block
+
+```ts
+type Block = {
+  id: string;
+  type: "note" | "food" | "stay" | "transport" | "place";
+  title: string;
+  desc?: string;
+  address?: string;
+  from?: string; to?: string;              // transport
+  mode?: "plane" | "bus" | "car" | "bike"; // transport
+  time?: string;
+  lat?: number; lng?: number;              // → map pin
+  image?: string;                          // https photo (Wikimedia etc.)
+};
+
+type ItineraryDay = {
+  id: string;
+  day: number;                 // display label, 1..N
+  dateISO: string;             // "2026-11-20" — the only date stored
+  title: string;
+  desc: string;
+  time?: string;
+  location: string;
+  lat: number; lng: number;    // the day's own pin
+  elevation: string;
+  blocks: Block[];
+  image?: string;              // day photo (derived from its first stop photo)
+  isDeleted?: boolean;
+};
+```
+
+Rules:
+
+- `dateISO` is derived from the trip's start date; display strings are computed
+  with `formatDayDate()`. Never store "Nov 20".
+- `day` is a **label**, `id` is identity. Deleting/restoring/reordering renumbers
+  labels but keeps ids.
+- Every renderer (chat, view, editor) reads this shape — nothing else.
+
+### 3.2 Database
+
+```
+Chat
+  id, userId, title, messages Json, context Json?, itinerary Json?,
+  planId?, createdAt, updatedAt
+
+SavedPlan
+  id, userId, title, itinerary Json,
+  startDate, destination, description, coverImage (MediumText),
+  status ("draft" | "saved"), sourceTrekPoiId?, sourceChatId?,
+  contextSummary?, createdAt, updatedAt
+
+TrekDetail          itinerary Json (shared demo), coverImage,
+                    itinerarySource, itineraryGeneratedAt
+```
+
+`Chat.itinerary` and `SavedPlan.itinerary` hold the **same** day array.
 
 ---
 
-## 4. THE AI LOGIC (THE "INTERVIEWER")
+## 4. Request lifecycle
 
-The AI is instructed via the System Prompt in `app/api/ai/chat/route.ts` to gather **5 Pillars** before generating an itinerary:
-1. Destination (e.g., Everest, Pokhara)
-2. Duration (e.g., 5 days)
-3. Vibe/Intent (e.g., Trekking, Safari, Luxury)
-4. Group Size (e.g., Solo, Couple, Family)
-5. Origin (e.g., Already in Nepal, Flying from HK)
+### 4.1 Planner → chat
 
-### The JSON Output Contract:
-The AI **must** return valid JSON in this exact format:
+```ts
+chatId  = crypto.randomUUID();
+localStorage["mht_prompt_<id>"]   = query;
+localStorage["mht_chat_ctx_<id>"] = { startDate, endDate, adults, children };
+router.push(`/PlanWithAI/chat/${chatId}`);
+```
 
-**When missing info:**
+### 4.2 A turn
+
+```
+POST /api/ai/chat
+{ chatId, context, messages: [ …last 12, each ≤2000 chars… ] }
+```
+
+Server, in order:
+
+1. `auth()` → rate limit (20 turns/hour/user) → `429 + Retry-After`.
+2. Persist the **user's turn** first (so a failure never loses it).
+3. `buildReferencePack()` → permits from `Permit` + transport legs for the region.
+4. Build the system prompt (policy + context as facts + reference data).
+5. DeepSeek `deepseek-flash`, `max_tokens: 4000`, 45 s abort.
+6. Parse → **repair** (strip fences, slice `{…}`) → retry once on failure or on
+   `finish_reason === "length"` → validate shape (`chat_reply` string,
+   `isReadyForItinerary` boolean) → else `502`.
+7. Normalise itinerary: renumber, anchor dates to `context.startDate`, cap 30 days,
+   fill block titles, geocode missing coordinates (max 6), fetch stop photos
+   (max 6, Wikimedia, HEAD-validated), derive `day.image`.
+8. Derive `coverImage` for the plan.
+9. Append the assistant reply to `Chat.messages`, store `itinerary` + `context`.
+10. Respond:
+
 ```json
-{
-  "chat_reply": "Where are you flying from?",
-  "quickReplies": ["Hong Kong", "UK", "USA"],
-  "isReadyForItinerary": false,
-  "itinerary": []
-}
-When ready:
+{ "chat_reply": "…", "quickReplies": ["…"],
+  "isReadyForItinerary": true, "destination": "Pokhara",
+  "coverImage": "/images/pokhara.jpg",
+  "itinerary": [ /* ItineraryDay[] */ ] }
+```
 
-json
-{
-  "chat_reply": "Here is your plan!",
-  "quickReplies": [],
-  "isReadyForItinerary": true,
-  "itinerary": [
-    {
-      "day": 1,
-      "title": "Arrival in Kathmandu",
-      "desc": "Arrive at the airport...",
-      "alt": "1,400m",
-      "time": "Rest",
-      "lat": 27.7172,
-      "lng": 85.3240
-    }
-  ]
-}
-5. THE FRONTEND LOGIC
-State Management
-The chat page uses localStorage to persist the conversation:
+**One call per turn.** No polling, no prefetch. Opening a chat is 0 calls (data
+comes from the DB), the chats drawer is 1 call when opened, saving is 1 call.
 
-Key: mht_chat_{id}
+### 4.3 Client states
 
-Value: { messages, itinerary, isReady }
+```
+coach state ──(user answers)──► coach state ──(isReadyForItinerary)──► itinerary
+```
 
-Key: mht_prompt_{id} (only stores the initial text for the title)
+The right pane changes **only** when an itinerary exists. Thinking feedback lives
+in the chat as an animated bubble (stages advance on a timer — no extra calls).
 
-The UI States
-Idle State: Left side shows chat. Right side shows "Your itinerary will appear here" with tips. isReady = false.
+---
 
-Generating State: Left side shows animated loading text ("Digging into the details..."). Right side stays Idle.
+## 5. The prompt
 
-Ready State: Left side shows chat. Right side shows the Map + Timeline. isReady = true.
+Policy lives in the prompt; **numbers come from data**.
 
-The Mobile vs. Desktop Split
-Desktop: Chat is fixed at 400px on the left. Map + Timeline take the remaining space (split 45% / 55%).
+```
+### CONTEXT FROM THE APP   facts already collected — never ask again
+### THE INTERVIEW          one question at a time; first plan only after all
+                           five pillars (destination, duration, vibe, group,
+                           origin); later change requests skip the interview
+### HOW NEPAL WORKS        transport modes, permit logic by nationality,
+                           seasonality, altitude principles (guidance, not prices)
+### NUMBERS                quote REFERENCE DATA exactly; otherwise a range +
+                           "approximate" + link to /Nepal-Permits or /Treks
+### REFERENCE DATA         injected per request from the Permit table
+### SCOPE                  Nepal only; decline other countries politely
+### TOKEN DISCIPLINE       ≤3 sentences, don't repeat an unchanged itinerary
+### ITINERARY              day + block schema, multi-stop days, lat/lng required
+### STRUCTURE              a worked JSON example of one day with several stops
+### OUTPUT                 strict JSON contract
+```
 
-Mobile: Uses a mobileView state ('itinerary' | 'map' | 'chat').
+`lib/contextPack.ts` detects the region from the conversation and returns e.g.
 
-Chat is hidden unless mobileView === 'chat'.
+```
+Permits for this region:
+- Annapurna Conservation Area Permit (ACAP) — Foreign NPR 3,000, SAARC NPR 1,000
+- E-TIMS Registration — Individual (FIT) NPR 2,000, Group NPR 1,000
+Typical transport:
+- Kathmandu–Pokhara: tourist bus 6–7 h · private car 5–6 h · flight 25 min
+```
 
-Itinerary is shown by default.
+Change a fee in the `Permit` table and the assistant quotes the new number — no
+prompt edit, no redeploy.
 
-Map covers the full screen when mobileView === 'map', with the day cards scrolling horizontally at the bottom.
+---
 
-Sticky sub-header toggles between "View on Map" and "Close Map".
+## 6. Saving, editing, viewing
 
-6. THE MAPBOX LOGIC
-Token: process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN
+| Action | Endpoint | Notes |
+|---|---|---|
+| AI plan save | `POST /api/plans/save` | idempotent by `sourceChatId`: re-saving updates the same plan |
+| Create from editor | `POST /api/plans` | optional `trekPoiId` → reuse existing copy |
+| Update | `PUT /api/plans/[id]` | accepts `status`; promotes a draft to saved |
+| Delete | `DELETE /api/plans/[id]` | owner only, does not touch chats |
+| Chat list | `GET /api/chats` | drawer only |
+| Delete chat | `DELETE /api/chats/[id]` | **plans are never deleted** |
 
-Pin Colors:
-Active Day or "All Days": #0284c7 (Sky-600)
+Draft lifecycle:
 
-Inactive: #64748b (Slate-500)
+1. Unsaved new plan (`id: "new"`) → first real change (1.2 s debounce) creates a
+   **draft** row; the id is remembered per scope (`mht_newplan_id_<scope>`).
+2. Local draft key is scoped (`mht_edit_draft_<scope|planId>`), so one plan's
+   draft can never load into another.
+3. On open, **the DB wins** if it is newer than the local copy (`updatedAt` vs
+   `savedAt`); the losing copy is discarded, never merged.
+4. **Save Changes** → `status: "saved"`, local draft cleared.
 
-Auto-Zoom:
-When "All Days" is selected, the map uses mapboxgl.LngLatBounds to calculate a bounding box around all pins and calls map.fitBounds(). This ensures every pin is visible on the first load.
+---
 
-7. THE DATABASE LOGIC
-The Table: SavedPlan
-prisma
-model SavedPlan {
-  id             String   @id @default(cuid())
-  userId         String
-  title          String
-  itinerary      Json
-  createdAt      DateTime @default(now())
-}
-Saving a Plan:
-User clicks "Save Plan" on the chat page.
+## 7. Images
 
-POST /api/plans/save is called with { title, itinerary }.
+Every image goes through one chain, so nothing renders blank:
 
-The API verifies the session via Auth.js.
+```
+day/stop photo (block.image, day.image — Wikimedia, stored in the itinerary)
+  → Mapbox static thumbnail of the coordinates   (always works)
+  → region photo (public/treks)
+  → /images/default-cover.svg
+```
 
-It creates a new row in the SavedPlan table.
+- **Plan cover** (`lib/planCoverServer.ts`): chosen photo → first stop photo →
+  region photo *if the file exists* → Mapbox thumbnail of day 1 → artwork.
+- **Stop photos** are written by the AI route (max 6/reply, cached in memory,
+  HEAD-validated) and can be changed by the user.
+- **Changing photos**: the editor's day thumbnail and each POI photo open
+  `PhotoEditor` (URL, "use map image", reset), writing `day.image` / `block.image`.
 
-The frontend redirects to /Profile/plans.
+---
 
-8. KNOWN LIMITATIONS / FUTURE IMPROVEMENTS
-Context Summary: Currently, the contextSummary field in SavedPlan is unused. For future edits (e.g., "Make Day 2 easier"), the AI will need the existing itinerary JSON as context.
+## 8. Maps
 
-Image Generation: The day cards currently use random Unsplash images based on the day number. In the future, these should be AI-selected or matched to real photos from the database.
+- Day pins: circled number; multiple days at one location collapse to `1·12`.
+- Selected day → sky pin with ring; stops of that day → smaller numbered dots.
+- Tap a pin → popup with day/stop name; tap a stop card → the map flies to it.
+- A dashed line joins the visible day's stops in visiting order.
+- Layers are added only after `map.isStyleLoaded()` (else `once("load")`).
+- If WebGL/token fails, the map shows a message instead of breaking the page.
 
-Permit Linking: The AI does not yet output permit requirements. In the future, the System Prompt should include requiredPermits: ["sagarmatha-national-park", "tims-card"] so we can link to the Permit pages.
+---
 
-Rate Limiting: The API route has no rate limiting. If someone spams the chat, it will hit DeepSeek's limits.
+## 9. Limits and failure behaviour
 
-9. HOW TO TEST
-Go to http://localhost:3000/PlanWithAI.
+| Guard | Value |
+|---|---|
+| Messages sent per turn | last 12 |
+| Message length | 2,000 chars |
+| Reply tokens | `max_tokens: 4000` |
+| Itinerary length | 30 days |
+| Photo / geocode fetches | 6 each per turn |
+| Server timeout / client timeout | 45 s / 50 s |
+| Rate limit | 20 turns/hour/user (`Retry-After: 900`) |
 
-Type "I want to go to Pokhara" and hit Enter.
+| Failure | What the user sees |
+|---|---|
+| Invalid or truncated JSON | one repair retry → `502` → failed bubble + **Retry** |
+| Provider 5xx / timeout | `502` / `504` → Retry |
+| Rate limited | `429` → "take a short break" |
+| Session expired | `401` → redirect to `/login?next=…` |
+| Save fails | error text in the bubble; draft kept |
+| Chat open in two tabs | amber banner |
+| Missing image | next item in the chain |
+| Model says "ready" with 0 days | downgraded, asks for the missing detail |
 
-The AI should ask "How many days?" with clickable pills.
+---
 
-Click a pill.
+## 10. Known gaps
 
-Continue until the AI generates the map and timeline.
+1. **Destination photos are missing** — `public/images/{kathmandu,pokhara,chitwan,everest,annapurna}.jpg`. Until they exist, covers fall back to Mapbox thumbnails.
+2. **No auto-draft for an abandoned chat** — a generated plan is lost if the tab closes before Save.
+3. **No Stop button** during a request (only the 50 s timeout).
+4. **429 wait not shown** — `Retry-After` is sent but the UI says "take a short break".
+5. **POI photos come from Wikimedia, not your `Poi` rows** — there is no `Poi.imageSrc` column yet.
+6. `POST /api/plans/from-trek` still exists but the client now uses `POST /api/plans`.
 
-Click Save Plan.
+---
 
-Go to /Profile/plans and verify the plan is there.
+## 11. Extending it
 
-Click the plan to see the read-only view.
-
-10. THE SYSTEM PROMPT (EXACT TEXT)
-The exact System Prompt used in app/api/ai/chat/route.ts is critical. It must include the 5 pillars, the JSON format rules, and the isReadyForItinerary boolean. Do not change the JSON structure without updating the frontend Message and DayPlan types.
-
-text
-
-**Save this to your project root as `AI_CONTEXT_PLANWITH_AI.md`.**
-
-Now that we have this documented, we can safely deploy, or move on to the next feature (like Destinations, or filling the Treks content). **What would you like to do next?**
+- **Add knowledge**: add to `REGION_PERMITS` / `TRANSPORT_LEGS` in
+  `lib/contextPack.ts` — no prompt change.
+- **Add a sample trip**: append to `SAMPLE_PLANS` in `app/data/sample-plans.ts`
+  (slug, title, summary, cover, days).
+- **Regenerate a trek demo**: `node --env-file=.env scripts/generate-trek-itineraries.mjs --write --ids <poiId>` (`--force` to overwrite).
+- **Change limits**: `MAX_MESSAGES`, `MAX_MESSAGE_CHARS`, `max_tokens`,
+  `MAX_TURNS_PER_HOUR` in `app/api/ai/chat/route.ts`.

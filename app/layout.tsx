@@ -6,6 +6,7 @@ import SiteFooter from "./components/SiteFooter";
 import { WishlistProvider } from "./components/wishlist/WishlistProvider";
 import "./globals.css";
 import Script from "next/script";
+import { PermitBookmarkProvider } from "./components/permits/PermitBookmarkProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -35,14 +36,17 @@ export default function RootLayout({
       <body className="min-h-[100dvh] bg-[#f8f9fa]">
         <SessionProvider>
           <WishlistProvider>
-            <div className="min-h-[100dvh] flex flex-col">
-              <SiteHeader />
-              <div className="flex-1 flex flex-col pt-16">{children}</div>
-              <SiteFooter />
-            </div>
+            <PermitBookmarkProvider>
+
+              <div className="min-h-[100dvh] flex flex-col">
+                <SiteHeader />
+                <div className="flex-1 flex flex-col pt-16">{children}</div>
+                <SiteFooter />
+              </div>
+            </PermitBookmarkProvider>
           </WishlistProvider>
         </SessionProvider>
-        
+
         {/* Expedia Script */}
         <Script
           id="expedia-widgets-script"
@@ -50,6 +54,6 @@ export default function RootLayout({
           strategy="afterInteractive"
         />
       </body>
-    </html>
+    </html >
   );
 }

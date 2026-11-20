@@ -23,6 +23,7 @@ model User {
   sessions      Session[]
   wishlist      Wishlist[]
   savedPlans    SavedPlan[]
+  chats         Chat[]
 
 }
 
@@ -187,6 +188,9 @@ model TrekDetail {
   accommodationType   String?
   routeSummary        String?  @db.Text
   itinerary           Json?
+  coverImage          String?   // /treks/<slug>-1.webp, resolved at generation time
+  itinerarySource     String?   // "ai:<model>" or "manual"
+  itineraryGeneratedAt DateTime?
   requiredPermitSlugs Json?
 
   createdAt           DateTime @default(now())
@@ -203,9 +207,37 @@ model SavedPlan {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
   title          String   @default("My Nepal Trip")
-  itinerary      Json     // The final Map/Timeline data
+  sourceTrekPoiId Int?    // set when cloned from a trek's demo itinerary
+  sourceChatId   String?  // set when saved from an AI chat (idempotent re-save)
+  status         String   @default("saved") // "draft" = touched but never saved
+  itinerary      Json     // The final Map/Timeline data (ItineraryDay[])
+  startDate      DateTime? // anchors every day's date
+  destination    String?
+  description    String?  @db.Text
+  coverImage     String?  @db.MediumText // bundled path, URL, or an uploaded data URL
   contextSummary String?  @db.Text // Optional summary of the chat
   
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  @@index([userId, sourceTrekPoiId])
+  @@index([userId, status])
+  @@index([userId, sourceChatId])
+}
+
+model Chat {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title     String   @default("New chat")
+  messages  Json     // whole transcript in one row: one write per turn
+  context   Json?    // dates + travellers captured on the planner page
+  itinerary Json?    // last generated plan, so it restores on other devices
+  planId    String?  // last plan saved from this chat (not a FK: plans outlive chats)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
 }

@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Mountain, Globe } from "lucide-react";
 import AuthButtons from "./AuthButtons";
 import { Sparkles } from "lucide-react"
 
 export default function SiteHeader() {
+  const pathname = usePathname();
+
+  // The planner chat is a full-screen workspace: no site chrome
+  if (pathname?.startsWith("/PlanWithAI/chat")) return null;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-white border-b border-slate-200 shadow-xs">
