@@ -8,7 +8,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import {
   ArrowLeft, Save, Settings, Plus, ChevronDown, ChevronUp,
   Maximize2, X, Bed, Utensils, Plane, MapPin, StickyNote, ImageIcon, Calendar, GripVertical,
-  Bus, Car, Bike, Route,
+  Bus, Car, Bike, Route, FileCheck,
   Edit2, MapPinned, RotateCcw, List, Map as MapIcon,
 } from "lucide-react";
 import EditTripModal from "@/app/components/itinerary/EditTripModal";
@@ -40,6 +40,8 @@ function blockRowIcon(b: Block) {
   if (b.type === "stay") return <Bed className="w-4 h-4" />;
   if (b.type === "food") return <Utensils className="w-4 h-4" />;
   if (b.type === "place") return <MapPin className="w-4 h-4" />;
+  // Permit notes read as paperwork, not as a generic sticky note
+  if (/permit|fee|tims|acap|entry/i.test(b.title ?? "")) return <FileCheck className="w-4 h-4" />;
   return <StickyNote className="w-4 h-4" />;
 }
 
@@ -739,21 +741,24 @@ export default function ItineraryEditorClient({ initialPlan }: { initialPlan: In
                       {/* Header */}
                       <div className="flex items-center justify-between gap-2 p-3 sm:p-4 bg-white rounded-t-2xl border-b border-slate-100">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <button
+                          <div
+                            role="button"
+                            tabIndex={0}
                             onClick={(e) => { e.stopPropagation(); setPhotoTarget({ kind: "day", dayId: day.day }); }}
                             aria-label={`Change photo for day ${day.day}`}
-                            className="shrink-0"
+                            className="shrink-0 cursor-pointer"
                           >
                             <DayThumb
                               lat={day.lat}
                               lng={day.lng}
                               image={day.image}
+                              onAdd={() => setPhotoTarget({ kind: "day", dayId: day.day })}
                               fallback={imageForDay({ title: tripDetails.title, lat: day.lat, lng: day.lng }, day.id)}
                               alt={day.title}
                               className="w-11 h-11 hidden sm:block"
                               rounded="rounded-lg"
                             />
-                          </button>
+                          </div>
                           <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-bold text-sm z-10 ${isActive && !day.isDeleted ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-600"}`}>
                             {day.day}
                           </div>
@@ -812,7 +817,8 @@ export default function ItineraryEditorClient({ initialPlan }: { initialPlan: In
                             <div className="relative ml-4 pl-6 space-y-3 mb-4">
                               <span className="absolute left-0 top-4 bottom-4 w-px bg-slate-200" aria-hidden />
                               {day.blocks.map((block) => {
-                                const isPoi = ["place", "food", "stay"].includes(block.type);
+                                // A card is reserved for an actual place/POI
+                                const isPoi = block.type === "place";
 
                                 return (
                                   <div
@@ -831,20 +837,22 @@ export default function ItineraryEditorClient({ initialPlan }: { initialPlan: In
                                   >
                                     {/* branch from the rail into this detail */}
                                     <span className="absolute -left-6 top-1/2 -translate-y-1/2 h-px w-6 bg-slate-200" aria-hidden />
-                                    <div className="w-7 h-7 shrink-0 rounded-full bg-slate-900 text-white flex items-center justify-center z-10">
+                                    <div className="w-7 h-7 shrink-0 rounded-full bg-sky-100 text-sky-700 ring-1 ring-sky-200/70 flex items-center justify-center z-10">
                                       {blockRowIcon(block)}
                                     </div>
 
                                     {isPoi ? (
                                       /* POI: square tile, photo on top, name below */
-                                      <div className="relative w-[230px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm transition flex items-center gap-2 p-1.5">
-                                        <button
+                                      <div className="relative w-[148px] h-[148px] shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm transition flex flex-col">
+                                        <div
+                                          role="button"
+                                          tabIndex={0}
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             setPhotoTarget({ kind: "block", dayId: day.day, block });
                                           }}
                                           aria-label={`Change photo for ${block.title}`}
-                                          className="shrink-0"
+                                          className="shrink-0 cursor-pointer"
                                         >
                                           <DayThumb
                                             lat={block.lat}
@@ -852,12 +860,13 @@ export default function ItineraryEditorClient({ initialPlan }: { initialPlan: In
                                             image={block.image}
                                             fallback={imageForDay({ title: tripDetails.title, lat: block.lat, lng: block.lng }, block.id)}
                                             alt={block.title}
-                                            className="w-14 h-14"
-                                            rounded="rounded-lg"
+                                            className="w-full h-[90px]"
+                                            rounded="rounded-none"
+                                            onAdd={() => setPhotoTarget({ kind: "block", dayId: day.day, block })}
                                           />
-                                        </button>
+                                        </div>
 
-                                        <div className="min-w-0 flex-1">
+                                        <div className="min-w-0 flex-1 px-2 py-1.5">
                                           <h4 className="text-[11px] font-bold text-slate-900 line-clamp-2 leading-snug">{block.title}</h4>
                                           {block.address && <p className="text-[10px] text-slate-500 truncate">{block.address}</p>}
                                         </div>
@@ -881,7 +890,9 @@ export default function ItineraryEditorClient({ initialPlan }: { initialPlan: In
                                         <p className="text-[11px] font-semibold text-slate-600 truncate">
                                           {block.type === "transport"
                                             ? `${block.time ? `${block.time} · ` : ""}${block.from ?? ""} → ${block.to ?? ""}${block.title ? ` · ${block.title}` : ""}`
-                                            : `${block.title}${block.desc ? ` — ${block.desc}` : ""}`}
+                                            : block.type === "note"
+                                              ? `${block.title}${block.desc ? ` — ${block.desc}` : ""}`
+                                              : `${block.title}${block.address ? ` · ${block.address}` : ""}`}
                                         </p>
                                         <div className="ml-auto flex items-center gap-1 shrink-0 md:opacity-0 md:group-hover:opacity-100 transition">
                                           <button onClick={(e) => { e.stopPropagation(); setEditingBlock({ dayId: day.day, block }); setBlockModalType(block.type); }}

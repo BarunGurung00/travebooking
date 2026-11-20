@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Plus, Image as ImageIcon } from "lucide-react";
 import { mapboxThumb } from "@/lib/stopImage";
 
 /**
@@ -16,6 +17,7 @@ export default function DayThumb({
   alt = "",
   className = "",
   rounded = "rounded-lg",
+  onAdd,
 }: {
   lat?: number | null;
   lng?: number | null;
@@ -25,22 +27,44 @@ export default function DayThumb({
   alt?: string;
   className?: string;
   rounded?: string;
+  /** When set, an empty slot renders a "+ Add image" action instead of artwork */
+  onAdd?: () => void;
 }) {
   const candidates = [
-    image && /^https?:\/\//.test(image) ? image : null,
+    image && (/^https?:\/\//.test(image) || image.startsWith("/")) ? image : null,
     typeof lat === "number" && typeof lng === "number" ? mapboxThumb(lat, lng, 320, 240) : null,
-    "/images/default-cover.svg",
   ].filter(Boolean) as string[];
 
   const [idx, setIdx] = useState(0);
 
+  // Nothing loaded: offer to add a photo (editor) or say so plainly (view/chat)
+  if (candidates.length === 0 || idx >= candidates.length) {
+    if (onAdd) {
+      return (
+        <button
+          type="button"
+          onClick={onAdd}
+          className={`flex flex-col items-center justify-center gap-0.5 bg-slate-50 border border-dashed border-slate-300 text-slate-400 hover:text-sky-600 hover:border-sky-300 transition shrink-0 ${rounded} ${className}`}
+        >
+          <Plus className="w-4 h-4" />
+          <span className="text-[9px] font-bold leading-tight text-center">Add image</span>
+        </button>
+      );
+    }
+    return (
+      <div className={`flex items-center justify-center bg-slate-50 border border-dashed border-slate-200 text-slate-300 shrink-0 ${rounded} ${className}`}>
+        <ImageIcon className="w-4 h-4" />
+      </div>
+    );
+  }
+
   return (
     <div className={`overflow-hidden bg-slate-100 shrink-0 ${rounded} ${className}`}>
       <img
-        src={candidates[Math.min(idx, candidates.length - 1)]}
+        src={candidates[idx]}
         alt={alt}
         loading="lazy"
-        onError={() => setIdx((i) => Math.min(i + 1, candidates.length - 1))}
+        onError={() => setIdx((i) => i + 1)}
         className="h-full w-full object-cover"
       />
     </div>

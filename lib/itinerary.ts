@@ -74,7 +74,9 @@ function normalizeBlock(raw: unknown): Block | null {
   if (b.to) block.to = String(b.to);
   if (b.time) block.time = String(b.time);
   if (b.mode) block.mode = b.mode;
-  if (typeof b.image === "string" && /^https?:\/\//.test(b.image)) block.image = b.image;
+  // Accept remote photos and our own /treks, /images assets alike
+  if (typeof b.image === "string" && (b.image.startsWith("/") || /^https?:\/\//.test(b.image)))
+    block.image = b.image;
   if (typeof b.lat === "number" && typeof b.lng === "number") {
     block.lat = b.lat;
     block.lng = b.lng;
@@ -142,7 +144,8 @@ export function normalizeItinerary(raw: unknown, options: NormalizeOptions = {})
       };
 
       if (typeof d.time === "string" && d.time) day.time = d.time;
-      if (typeof d.image === "string" && /^https?:\/\//.test(d.image)) day.image = d.image;
+      if (typeof d.image === "string" && (d.image.startsWith("/") || /^https?:\/\//.test(d.image)))
+        day.image = d.image;
       if (d.isDeleted === true) day.isDeleted = true;
 
       return day;

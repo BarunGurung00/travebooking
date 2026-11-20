@@ -28,7 +28,7 @@ export function stopImage(opts: {
   lng?: number | null;
   fallback: string;
 }): string {
-  if (opts.image && /^https?:\/\//.test(opts.image)) return opts.image;
+  if (opts.image && (/^https?:\/\//.test(opts.image) || opts.image.startsWith("/"))) return opts.image;
   if (typeof opts.lat === "number" && typeof opts.lng === "number") {
     const thumb = mapboxThumb(opts.lat, opts.lng);
     if (thumb) return thumb;

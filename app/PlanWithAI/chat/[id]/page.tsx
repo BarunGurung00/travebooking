@@ -14,7 +14,7 @@ import {
   blockMarkerElement,
   popupContent,
 } from "@/app/components/plans/dayMarkers";
-import { Bed, Utensils, Plane, MapPin, StickyNote, Bus, Car, Bike, Route } from "lucide-react";
+import { Bed, Utensils, Plane, MapPin, StickyNote, Bus, Car, Bike, Route, Image as ImageIcon } from "lucide-react";
 
 /** Transport legs carry a mode — show the vehicle, not a generic plane. */
 function transportIcon(mode?: string) {
@@ -25,24 +25,31 @@ function transportIcon(mode?: string) {
   return <Route className="w-3 h-3" />;
 }
 
-/** Stop photo with a real fallback chain: stored photo -> map thumbnail -> default art. */
+/** Stop photo: stored photo, then a live map thumbnail, then a neutral placeholder. */
 function StopThumb({ block, fallback, className }: { block: any; fallback: string; className?: string }) {
-  // Stored photo first, then a live map thumbnail, then the bundled artwork.
-  // `fallback` is skipped: it may be a destination photo we don't have yet.
   const candidates = [
-    typeof block?.image === "string" && block.image.startsWith("http") ? block.image : null,
+    typeof block?.image === "string" && (/^https?:\/\//.test(block.image) || block.image.startsWith("/"))
+      ? block.image
+      : null,
     typeof block?.lat === "number" && typeof block?.lng === "number" ? mapboxThumb(block.lat, block.lng) : null,
-    "/images/default-cover.svg",
   ].filter(Boolean) as string[];
 
   const [idx, setIdx] = useState(0);
 
+  if (candidates.length === 0 || idx >= candidates.length) {
+    return (
+      <div className={`flex items-center justify-center bg-slate-50 border border-dashed border-slate-200 text-slate-300 shrink-0 ${className ?? ""}`}>
+        <ImageIcon className="w-4 h-4" />
+      </div>
+    );
+  }
+
   return (
     <img
-      src={candidates[Math.min(idx, candidates.length - 1)]}
+      src={candidates[idx]}
       alt={block?.title ?? ""}
       loading="lazy"
-      onError={() => setIdx((i) => Math.min(i + 1, candidates.length - 1))}
+      onError={() => setIdx((i) => i + 1)}
       className={className}
     />
   );
