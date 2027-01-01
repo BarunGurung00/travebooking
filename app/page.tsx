@@ -21,7 +21,6 @@ import {
 } from "@/lib/permitDisplay";
 import HomeHero from "@/app/components/home/HomeHero";
 import CompactTrekCard from "@/app/components/home/CompactTrekCard";
-import AIPlannerCard from "@/app/components/home/AIPlannerCard";
 import { trekHref } from "@/app/components/home/trekCardData";
 import PermitDirectoryCard from "@/app/components/permits/PermitDirectoryCard";
 
@@ -35,6 +34,7 @@ const FEATURED_TREK_SLUGS = [
   "everest-base-camp-trek",
   "annapurna-circuit-trek",
   "manaslu-circuit-trek",
+  "upper-mustang-trek",
 ];
 
 const FEATURED_PERMIT_SLUGS = [
@@ -227,7 +227,7 @@ export default async function Home() {
     }
   }
   for (const trek of publishedTreks) {
-    if (featuredTreks.length >= 3) break;
+    if (featuredTreks.length >= 4) break;
     if (!seenFeatured.has(trek.poiId)) {
       featuredTreks.push(trek);
       seenFeatured.add(trek.poiId);
@@ -365,14 +365,13 @@ export default async function Home() {
           </div>
 
           <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {featuredTreks.slice(0, 3).map((trek) => (
+            {featuredTreks.slice(0, 4).map((trek) => (
               <CompactTrekCard
                 key={trek.poiId}
                 trek={trek}
                 regionName={getRegion(trek.trekDetail?.region).name}
               />
             ))}
-            <AIPlannerCard />
           </div>
         </div>
       </section>
@@ -520,9 +519,9 @@ export default async function Home() {
 
       <section
         id="plan-with-ai"
-        className="border-t border-slate-100 bg-white py-12 sm:py-16"
+        className="flex min-h-[100dvh] w-full items-center border-t border-slate-100 bg-gradient-to-b from-white via-sky-50/40 to-white py-16 sm:py-20"
       >
-        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
+        <div className="mx-auto grid w-full max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
             <Image
               src="/images/home/planner-editor.webp"
