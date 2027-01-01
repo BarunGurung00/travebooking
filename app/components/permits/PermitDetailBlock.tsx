@@ -1,19 +1,19 @@
 import {
-  IdCard,
   ClipboardList,
-  Mountain,
-  Lock,
-  Building2,
+  Stamp,
+  ShieldPlus,
+  ShieldBan,
+  HouseHeart,
   MountainSnow,
 } from "lucide-react";
 import type { PrimaryPermit } from "@/app/Nepal-Permits/content";
 
 const ICON_MAP = {
-  passport: IdCard,
+  passport: Stamp,
   clipboard: ClipboardList,
-  mountain: Mountain,
-  lock: Lock,
-  building: Building2,
+  mountain: ShieldPlus,
+  lock: ShieldBan,
+  building: HouseHeart,
   peak: MountainSnow,
 };
 

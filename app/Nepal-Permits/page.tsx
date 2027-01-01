@@ -1,431 +1,353 @@
-import { prisma } from "@/lib/prisma";
-import { FileText, AlertCircle, MapPin, Check } from "lucide-react";
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import PermitMatrix from "@/app/components/permits/PermitMatrix";
-import PermitLocationCard from "@/app/components/permits/PermitLocationCard";
-import PermitImageCard from "@/app/components/permits/PermitImageCard";
-import PoiCard from "@/app/components/poi/PoiCard";
-import DecisionGuide from "@/app/components/permits/DecisionGuide";
-import PermitCategoryCard from "@/app/components/permits/PermitCategoryCard";
-import SubcategoryCard from "@/app/components/permits/SubcategoryCard";
+import { prisma } from "@/lib/prisma";
+import { formatPermitDate } from "@/lib/permitDisplay";
+import PermitFinder from "@/app/components/permits/PermitFinder";
+import SavedPermitsPanel from "@/app/components/permits/SavedPermitsPanel";
+import TrekPermitMatrix from "@/app/components/permits/TrekPermitMatrix";
+import PermitDirectoryCard from "@/app/components/permits/PermitDirectoryCard";
 
-import {
-  TREK_PERMIT_ROWS,
-  LOCATIONS,
-  DOCUMENTS,
-  CHANGES_2026,
-  PERMIT_IMAGES,
-  DECISION_GUIDE,
-} from "./content";
-
-export const metadata = {
-  title: "Nepal Permits — Complete Guide (2026)",
+export const metadata: Metadata = {
+  title: "Nepal Permits & Clearances — The Complete Guide (2026)",
   description:
-    "Everything you need to know about Nepal permits: TIMS, ACAP, Sagarmatha NP, Restricted Area Permits, and tourist visas.",
+    "Which permits and clearances you need for your Nepal trek: TIMS, national park and conservation area permits, restricted areas, climbing and special clearances — with fees by nationality.",
 };
 
-type TocChild = {
-  id: string;
-  label: string;
-  href: string;
-  isExternal: boolean;
-  indent: boolean;
-};
-
-type TocItem = {
-  id: string;
-  label: string;
-  href?: string;
-  children?: TocChild[];
-};
+function readRequirements(raw: unknown) {
+  const record = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return {
+    foreigner: typeof record.foreigner === "boolean" ? record.foreigner : null,
+    saarc: typeof record.saarc === "boolean" ? record.saarc : null,
+    nepali: typeof record.nepali === "boolean" ? record.nepali : null,
+  };
+}
 
 export default async function NepalPermitsPage() {
-  const permitPois = await prisma.poi.findMany({
-    where: { category: "permit" },
-    include: { geo: true },
-    orderBy: { poiId: "asc" },
-  });
-
-  const categories = await prisma.permit.findMany({
-    where: { type: "category", parentId: null },
-    orderBy: { displayOrder: "asc" },
-    include: {
-      _count: { select: { children: true } },
-      children: {
-        where: { type: "subcategory" },
-        orderBy: { displayOrder: "asc" },
-        include: {
-          _count: { select: { children: true } },
+  const [categories, permitRows, trekRows, directoryPermits, latestVerified] = await Promise.all([
+    prisma.permit.findMany({
+      where: { type: "category", parentId: null },
+      orderBy: { displayOrder: "asc" },
+      include: {
+        children: {
+          where: { type: "subcategory" },
+          include: { _count: { select: { children: true } } },
         },
       },
-    },
+    }),
+    prisma.permit.findMany({
+      where: { type: "permit" },
+      select: {
+        slug: true,
+        name: true,
+        requirements: true,
+        arrangedBy: true,
+        parent: { select: { slug: true, parent: { select: { slug: true } } } },
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.trekDetail.findMany({
+      select: {
+        poiId: true,
+        region: true,
+        requiredPermitSlugs: true,
+        poi: { select: { name: true, slug: true, geoId: true } },
+      },
+      orderBy: { poiId: "asc" },
+    }),
+    prisma.permit.findMany({
+      where: { type: "permit", imageSrc: { not: null } },
+      select: {
+        name: true,
+        slug: true,
+        description: true,
+        imageSrc: true,
+        imageAlt: true,
+        imageCredit: true,
+        costDetails: true,
+        validity: true,
+        arrangedBy: true,
+        parent: {
+          select: {
+            slug: true,
+            name: true,
+            parent: { select: { slug: true, name: true } },
+          },
+        },
+      },
+      orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+    }),
+    prisma.permit.aggregate({
+      where: { type: { in: ["category", "subcategory", "permit"] } },
+      _max: { lastVerified: true },
+    }),
+  ]);
+
+  const permitOptions = permitRows.map((permit) => ({
+    slug: permit.slug,
+    name: permit.name,
+    href:
+      permit.parent?.parent?.slug && permit.parent.slug
+        ? `/Nepal-Permits/${permit.parent.parent.slug}/${permit.parent.slug}/${permit.slug}`
+        : "/Nepal-Permits",
+    requirements: readRequirements(permit.requirements),
+    arrangedBy: permit.arrangedBy,
+  }));
+
+
+  const trekOptions = trekRows
+    .map((trek) => ({
+      name: trek.poi.name,
+      href: `/Trek_Review-g${trek.poi.geoId}-d${trek.poiId}-${trek.poi.slug}`,
+      permitSlugs: Array.isArray(trek.requiredPermitSlugs)
+        ? (trek.requiredPermitSlugs as string[])
+        : [],
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const categoryCards = categories.map((category) => ({
+    id: category.id,
+    name: category.name,
+    slug: category.slug,
+    description: category.description,
+    imageSrc: category.imageSrc,
+    imageAlt: category.imageAlt,
+    permitCount: category.children.reduce((total, sub) => total + sub._count.children, 0),
+    subcategories: category.children.map((sub) => ({
+      name: sub.name,
+      slug: sub.slug,
+      count: sub._count.children,
+    })),
+  }));
+
+  const permitBySlug = new Map(permitOptions.map((permit) => [permit.slug, permit]));
+
+  const matrixRows = trekRows.map((trek) => {
+    const permitSlugs = Array.isArray(trek.requiredPermitSlugs)
+      ? (trek.requiredPermitSlugs as string[])
+      : [];
+    return {
+      name: trek.poi.name,
+      href: `/Trek_Review-g${trek.poi.geoId}-d${trek.poiId}-${trek.poi.slug}`,
+      region: trek.region,
+      permits: permitSlugs
+        .map((slug) => permitBySlug.get(slug))
+        .filter((permit): permit is (typeof permitOptions)[number] => Boolean(permit))
+        .map((permit) => ({ name: permit.name, href: permit.href })),
+    };
   });
 
-  // Find category by slug for section rendering
-  const getCat = (slug: string) => categories.find((c) => c.slug === slug);
+  const directoryCards = directoryPermits
+    .filter((permit) => permit.imageSrc && permit.parent?.parent && permit.parent)
+    .map((permit) => {
+      const costs = Array.isArray(permit.costDetails)
+        ? (permit.costDetails as Array<{ label?: unknown; value?: unknown }>)
+        : [];
+      const firstCost = costs[0];
+      const fee =
+        firstCost && typeof firstCost.value === "string"
+          ? `${typeof firstCost.label === "string" ? `${firstCost.label}: ` : ""}${firstCost.value}`
+          : null;
 
-  const TOC: TocItem[] = [
-    { id: "overview", label: "1. Different Types of Permits" },
-    {
-      id: "entry",
-      label: "2. Entry Permit",
-      children: [
-        {
-          id: "entry-tourist-visa",
-          label: "2.1 Tourist Visa",
-          href: "/Nepal-Permits/entry/tourist-visa",
-          isExternal: true,
-          indent: true,
-        },
-      ],
-    },
-    {
-      id: "trekking",
-      label: "3. Trekking Permits",
-      children: [
-        { id: "trekking-tims", label: "3.1 TIMS Card", href: "/Nepal-Permits/trekking/tims", isExternal: true, indent: true },
-        { id: "trekking-protected-area", label: "3.2 National Park & Conservation", href: "/Nepal-Permits/trekking/protected-area", isExternal: true, indent: true },
-        { id: "trekking-restricted-area", label: "3.3 Restricted Area (RAP)", href: "/Nepal-Permits/trekking/restricted-area", isExternal: true, indent: true },
-        { id: "trekking-local-municipality", label: "3.4 Local Municipality Fees", href: "/Nepal-Permits/trekking/local-municipality", isExternal: true, indent: true },
-      ],
-    },
-    {
-      id: "climbing",
-      label: "4. Climbing Permits",
-      children: [
-        { id: "climbing-trekking-peaks", label: "4.1 NMA Trekking Peaks", href: "/Nepal-Permits/climbing/trekking-peaks", isExternal: true, indent: true },
-        { id: "climbing-expedition-peaks", label: "4.2 MoCTCA Expedition Peaks", href: "/Nepal-Permits/climbing/expedition-peaks", isExternal: true, indent: true },
-      ],
-    },
-    {
-      id: "special",
-      label: "5. Special Clearances",
-      children: [
-        { id: "special-drone", label: "5.1 Drone Clearances", href: "/Nepal-Permits/special/drone", isExternal: true, indent: true },
-        { id: "special-filming", label: "5.2 Filming & Media", href: "/Nepal-Permits/special/filming", isExternal: true, indent: true },
-        { id: "special-heritage", label: "5.3 Heritage Site Entry", href: "/Nepal-Permits/special/heritage", isExternal: true, indent: true },
-        { id: "special-adventure", label: "5.4 Adventure Sports", href: "/Nepal-Permits/special/adventure", isExternal: true, indent: true },
-      ],
-    },
-    { id: "trek-matrix", label: "6. Trek-by-Trek Matrix" },
-    { id: "documents", label: "7. What to Bring to Permit Offices" },
-    { id: "changes-2026", label: "8. 2026 Changes" },
-    { id: "directory", label: "9. Permits in Our Directory" },
-  ];
+      return {
+        name: permit.name,
+        slug: permit.slug,
+        href: `/Nepal-Permits/${permit.parent!.parent!.slug}/${permit.parent!.slug}/${permit.slug}`,
+        imageSrc: permit.imageSrc!,
+        imageAlt: permit.imageAlt,
+        imageCredit: permit.imageCredit,
+        description: permit.description,
+        fee,
+        validity: permit.validity,
+        categoryName: permit.parent!.parent!.name,
+      };
+    });
+
+  const savedPermitOptions = permitOptions.map((permit) => ({
+    slug: permit.slug,
+    name: permit.name,
+    href: permit.href,
+  }));
 
   return (
     <div className="w-full">
       {/* HERO */}
-      <section className="bg-gradient-to-br from-sky-600 to-sky-800 text-white py-10 mt-1">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold bg-white/15 border border-white/20 mb-3">
-            <FileText className="w-3.5 h-3.5" />
-            Updated for 2026
-          </span>
+      <section
+        id="permits-hero"
+        className="relative overflow-hidden bg-sky-700 text-white pt-4 pb-8"
+      >
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-sky-800/10 to-sky-900/40"
+        />
+        <div className="relative max-w-4xl mx-auto px-4 text-center">
+          {latestVerified._max.lastVerified && (
+            <span className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3.5 py-1 text-xs font-extrabold">
+              Last verified: {formatPermitDate(latestVerified._max.lastVerified)}
+            </span>
+          )}
           <h1 className="text-2xl sm:text-5xl font-black tracking-tight">
-            Nepal Permits & Clearances: The Complete 2026 Guide
+            Nepal Permits &amp; Clearances
           </h1>
           <p className="mt-3 text-sm sm:text-base text-white/80 max-w-xl mx-auto">
-            Navigating visas, trekking permits, RAPs, and activity clearances
-            without the confusion.
+            Find the permits your trek needs, see what they cost for your nationality, and learn who arranges them.
           </p>
         </div>
       </section>
 
-      {/* MAIN CONTAINER */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* INTRO */}
-        <section className="py-8 px-3">
-          <p className="text-base text-slate-700 leading-relaxed">
-            Permits are required for almost every trek in Nepal. They fund
-            conservation, register trekkers for safety, and regulate restricted
-            areas. The rules are complex and change year to year — this page
-            explains everything you need to know for 2026, from costs to where
-            to get them.
-          </p>
-          <p className="text-base text-slate-700 leading-relaxed mt-4">
-            Most travelers need <strong>2–3 permits</strong> for a typical
-            trek. Costs range from NPR 2,000 (TIMS) to over $400 (Upper Mustang
-            RAP). Some permits require a guide; others don&apos;t.
-          </p>
-        </section>
+      <div className="min-w-0 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <SavedPermitsPanel permits={savedPermitOptions} />
 
-        {/* GRID — TOC + CONTENT */}
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-10 pb-20">
+        <div className="grid grid-cols-1 gap-8 pb-20 lg:grid-cols-[280px_1fr]">
           {/* STICKY TOC */}
           <aside className="hidden lg:block">
-            <div className="sticky top-35">
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 max-h-[calc(100vh-11rem)] overflow-y-auto">
-                <h2 className="text-m font-black uppercase tracking-widest text-slate-500 mb-3">
-                  Table of Contents
+            <div className="sticky top-36">
+              <div className="max-h-[calc(100vh-11rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <h2 className="mb-2.5 text-[13px] font-black uppercase tracking-widest text-slate-500">
+                  On this page
                 </h2>
-                <ul className="space-y-1">
-                  {TOC.map((item) => (
-                    <li key={item.id}>
-                      <a
-                        href={`#${item.id}`}
-                        className="block text-sm font-bold text-sky-700 hover:text-sky-900 hover:bg-sky-50 rounded-md px-2 py-1.5 -mx-2 transition-colors"
-                      >
-                        {item.label}
-                      </a>
-                      {item.children && (
-                        <ul className="ml-3 mt-1 space-y-0.5 border-l border-slate-200 pl-2">
-                          {item.children.map((child) => (
-                            <li key={child.id}>
-                              <Link
-                                href={child.href}
-                                className="block text-xs font-medium text-slate-600 hover:text-sky-700 hover:bg-sky-50 rounded px-2 py-1 -mx-2 transition-colors"
-                              >
-                                {child.label}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
+                <ul className="space-y-0.5">
+                  <li>
+                    <a href="#finder" className="block rounded-lg px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-white hover:text-sky-700">
+                      Check my permits
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#categories" className="block rounded-lg px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-white hover:text-sky-700">
+                      Browse permit types
+                    </a>
+                    {categoryCards.length > 0 && (
+                      <ul className="mt-0.5 space-y-0.5 border-l border-slate-200 pl-3">
+                        {categoryCards.map((category) => (
+                          <li key={category.id}>
+                            <Link
+                              href={`/Nepal-Permits/${category.slug}`}
+                              className="block rounded-lg px-2 py-0.5 text-xs font-bold text-slate-700 hover:bg-white hover:text-sky-700"
+                            >
+                              {category.name}
+                            </Link>
+                            {category.subcategories.length > 0 && (
+                              <ul className="mt-0 space-y-0 pl-2">
+                                {category.subcategories.map((sub) => (
+                                  <li key={sub.slug}>
+                                    <Link
+                                      href={`/Nepal-Permits/${category.slug}/${sub.slug}`}
+                                      className="block rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-white hover:text-sky-700"
+                                    >
+                                      {sub.name}
+                                    </Link>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                  <li>
+                    <a href="#treks" className="block rounded-lg px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-white hover:text-sky-700">
+                      Permits by trek
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#directory" className="block rounded-lg px-2 py-1 text-sm font-semibold text-slate-700 hover:bg-white hover:text-sky-700">
+                      Permit directory
+                    </a>
+                  </li>
                 </ul>
               </div>
             </div>
           </aside>
 
-          {/* CONTENT */}
-          <main className="space-y-16 min-w-0">
-            {/* SECTION 1 — DIFFERENT TYPES */}
-            <section id="overview" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                1. Different Types of Permits and Clearances
-              </h2>
+          <main className="min-w-0 space-y-10">
+            {/* FINDER */}
+            <PermitFinder treks={trekOptions} permits={permitOptions} />
 
-              <div className="prose prose-slate max-w-3xl mb-8">
-                <p className="text-base text-slate-700 leading-relaxed">
-                  Nepal requires several types of permits for travel, trekking, and
-                  special activities. Most travelers need <strong>2–3 permits</strong>{" "}
-                  for a typical trek — usually one entry permit, one regional permit,
-                  and possibly one activity-specific permit.
-                </p>
-                <p className="text-base text-slate-700 leading-relaxed mt-3">
-                  Permits fall into four broad categories. Choose one below to explore
-                  the specific permits within.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {categories.map((cat) => (
-                  <PermitCategoryCard
-                    key={cat.id}
-                    category={cat}
-                    childCount={cat._count.children}
-                  />
-                ))}
-              </div>
-
-              <div className="mt-8 bg-sky-50 border border-sky-200 rounded-2xl p-5">
-                <p className="text-sm text-slate-700">
-                  <strong className="text-sky-800">Not sure which you need?</strong>{" "}
-                  Jump to the{" "}
-                  <a href="#decision-guide" className="text-sky-700 font-bold hover:underline">
-                    decision guide
-                  </a>{" "}
-                  below.
-                </p>
-              </div>
-
-              <div id="decision-guide" className="mt-12 scroll-mt-32">
-                <h3 className="text-xl font-black text-slate-900 mb-2">
-                  Which permits for your trip?
-                </h3>
-                <p className="text-sm text-slate-500 mb-4">
-                  Pick your trip type and see exactly what you need.
-                </p>
-                <DecisionGuide guide={DECISION_GUIDE} />
-              </div>
-            </section>
-
-            {/* SECTION 2 — ENTRY PERMIT */}
-            <section id="entry" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                2. Entry Permit
-              </h2>
-              <p className="text-sm text-slate-500 mb-6 max-w-2xl">
-                {getCat("entry")?.description}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {getCat("entry")?.children.map((sub, i) => (
-                  <SubcategoryCard
-                    key={sub.id}
-                    number={`2.${i + 1}`}
-                    name={sub.name}
-                    description={sub.description}
-                    href={`/Nepal-Permits/entry/${sub.slug}`}
-                    permitCount={sub._count.children}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* SECTION 3 — TREKKING PERMITS */}
-            <section id="trekking" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                3. Trekking Permits
-              </h2>
-              <p className="text-sm text-slate-500 mb-6 max-w-2xl">
-                {getCat("trekking")?.description}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {getCat("trekking")?.children.map((sub, i) => (
-                  <SubcategoryCard
-                    key={sub.id}
-                    number={`3.${i + 1}`}
-                    name={sub.name}
-                    description={sub.description}
-                    href={`/Nepal-Permits/trekking/${sub.slug}`}
-                    permitCount={sub._count.children}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* SECTION 4 — CLIMBING PERMITS */}
-            <section id="climbing" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                4. Climbing Permits
-              </h2>
-              <p className="text-sm text-slate-500 mb-6 max-w-2xl">
-                {getCat("climbing")?.description}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {getCat("climbing")?.children.map((sub, i) => (
-                  <SubcategoryCard
-                    key={sub.id}
-                    number={`4.${i + 1}`}
-                    name={sub.name}
-                    description={sub.description}
-                    href={`/Nepal-Permits/climbing/${sub.slug}`}
-                    permitCount={sub._count.children}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* SECTION 5 — SPECIAL CLEARANCES */}
-            <section id="special" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                5. Special Clearances
-              </h2>
-              <p className="text-sm text-slate-500 mb-6 max-w-2xl">
-                {getCat("special")?.description}
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {getCat("special")?.children.map((sub, i) => (
-                  <SubcategoryCard
-                    key={sub.id}
-                    number={`5.${i + 1}`}
-                    name={sub.name}
-                    description={sub.description}
-                    href={`/Nepal-Permits/special/${sub.slug}`}
-                    permitCount={sub._count.children}
-                  />
-                ))}
-              </div>
-            </section>
-
-            {/* SECTION 6 — TREK MATRIX */}
-            <section id="trek-matrix" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                6. Which Permits for Which Trek?
-              </h2>
-              <p className="text-sm text-slate-500 mb-6">
-                Pick your trek and see exactly what you need.
-              </p>
-              <PermitMatrix rows={TREK_PERMIT_ROWS} />
-            </section>
-
-            {/* SECTION 7 — WHAT TO BRING */}
-            <section id="documents" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                7. Where to Get Permits & What to Bring
-              </h2>
-              <p className="text-sm text-slate-500 mb-6">
-                Most permits are issued in Kathmandu or Pokhara. A few are
-                available on the trail.
+            {/* CATEGORIES */}
+            <section id="categories" className="scroll-mt-36">
+              <h2 className="text-2xl font-black text-slate-900 mb-2">Browse permit types</h2>
+              <p className="text-sm text-slate-500 mb-4">
+                Entry, trekking, climbing and special clearances — plus upcoming research and equipment permits.
               </p>
 
-              <h3 className="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-sky-600" />
-                Where to get permits
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-                {LOCATIONS.map((loc, i) => (
-                  <PermitLocationCard key={i} {...loc} />
-                ))}
-              </div>
-
-              <h3 className="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
-                <Check className="w-5 h-5 text-sky-600" />
-                What to bring to permit offices
-              </h3>
-              <ul className="space-y-3">
-                {DOCUMENTS.map((item) => (
-                  <li
-                    key={item.doc}
-                    className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-2"
-                  >
-                    <span className="font-bold text-sm text-slate-900 sm:w-56 shrink-0">
-                      {item.doc}
-                    </span>
-                    <span className="text-sm text-slate-600">{item.why}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            {/* SECTION 8 — 2026 CHANGES */}
-            <section id="changes-2026" className="scroll-mt-32">
-              <div className="bg-amber-50 border border-amber-200 rounded-3xl p-6 sm:p-8">
-                <div className="flex items-start gap-3">
-                  <AlertCircle className="w-6 h-6 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="flex-1">
-                    <h2 className="text-2xl font-black text-slate-900 mb-4">
-                      8. 2026 Changes
-                    </h2>
-                    <ul className="space-y-4">
-                      {CHANGES_2026.map((change) => (
-                        <li key={change.title}>
-                          <div className="font-bold text-slate-900">
-                            {change.title}
-                          </div>
-                          <div className="text-sm text-slate-700 mt-1">
-                            {change.detail}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* SECTION 9 — DATABASE PERMITS */}
-            <section id="directory" className="scroll-mt-32">
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
-                9. Permits in Our Directory
-              </h2>
-              <p className="text-sm text-slate-500 mb-6">
-                Browse detailed pages for each permit.
-              </p>
-              {permitPois.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {permitPois.map((poi) => (
-                    <PoiCard key={poi.poiId} poi={poi} />
+              {categoryCards.length > 0 ? (
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                  {categoryCards.map((category) => (
+                    <Link
+                      key={category.id}
+                      href={`/Nepal-Permits/${category.slug}`}
+                      className="group rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-sky-300 hover:shadow-sm"
+                    >
+                      {category.imageSrc && (
+                        <div className="relative mb-4 aspect-[16/9] overflow-hidden rounded-xl bg-slate-100">
+                          <Image
+                            src={category.imageSrc}
+                            alt={category.imageAlt ?? category.name}
+                            fill
+                            sizes="(min-width: 768px) 50vw, 100vw"
+                            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                          />
+                        </div>
+                      )}
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="text-lg font-extrabold text-slate-900 group-hover:text-sky-700">
+                          {category.name}
+                        </h3>
+                        <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {category.permitCount} permit{category.permitCount === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                      {category.description && (
+                        <p className="mt-1.5 text-xs leading-5 text-slate-600">{category.description}</p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {category.subcategories.map((sub) => (
+                          <span
+                            key={sub.slug}
+                            className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                          >
+                            {sub.name} · {sub.count}
+                          </span>
+                        ))}
+                        {category.permitCount === 0 && (
+                          <span className="text-[11px] font-semibold text-slate-400">Yet to be added</span>
+                        )}
+                      </div>
+                    </Link>
                   ))}
                 </div>
               ) : (
-                <div className="text-sm text-slate-500 text-center py-8">
-                  No permits in the directory yet.
-                </div>
+                <p className="text-sm text-slate-400">Yet to be added</p>
               )}
             </section>
+
+            {/* TREKS */}
+            <section id="treks" className="scroll-mt-36">
+              <h2 className="text-2xl font-black text-slate-900 mb-2">Permits by trek</h2>
+              <p className="text-sm text-slate-500 mb-4">
+                Every trek in the database and the permits it requires.
+              </p>
+              <TrekPermitMatrix rows={matrixRows} />
+            </section>
+
+            {/* DIRECTORY */}
+            <section id="directory" className="scroll-mt-36">
+              <h2 className="text-2xl font-black text-slate-900 mb-2">Permit directory</h2>
+              <p className="text-sm text-slate-500 mb-4">
+                Swipe through the permits and open the one you need.
+              </p>
+              {directoryCards.length > 0 ? (
+                <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+                  {directoryCards.map((permit) => (
+                    <PermitDirectoryCard key={permit.slug} permit={permit} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400">Yet to be added</p>
+              )}
+            </section>
+
           </main>
         </div>
       </div>

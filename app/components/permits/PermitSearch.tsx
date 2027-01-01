@@ -2,15 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import {
-  Search,
-  X,
-  FileText,
-  ChevronRight,
-  Mountain,
-  Globe,
-  Lock,
-} from "lucide-react";
+import { Search, X, FileText, ChevronRight } from "lucide-react";
+import { PERMIT_CATEGORY_ICONS } from "@/lib/permitIcons";
 
 type SearchResult = {
   id: number;
@@ -23,7 +16,7 @@ type SearchResult = {
   url: string;
 };
 
-type PopularPermit = {
+export type PopularPermit = {
   id: number;
   name: string;
   slug: string;
@@ -37,17 +30,12 @@ type PopularPermit = {
   } | null;
 };
 
-const CATEGORY_ICONS: Record<string, any> = {
-  entry: Globe,
-  trekking: Mountain,
-  climbing: Mountain,
-  special: Lock,
-};
-
 export default function PermitSearch({
   popularPermits,
+  variant = "full",
 }: {
   popularPermits: PopularPermit[];
+  variant?: "full" | "header";
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -58,14 +46,11 @@ export default function PermitSearch({
 
   // Fetch results when query changes
   useEffect(() => {
-    if (query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
+    if (query.trim().length < 2) return;
 
-    setLoading(true);
     const controller = new AbortController();
     const timer = setTimeout(async () => {
+      setLoading(true);
       try {
         const res = await fetch(
           `/api/permits/search?q=${encodeURIComponent(query.trim())}`,
@@ -73,8 +58,10 @@ export default function PermitSearch({
         );
         const data = await res.json();
         setResults(data.results ?? []);
-      } catch (err: any) {
-        if (err.name !== "AbortError") console.error("Search error:", err);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name !== "AbortError") {
+          console.error("Search error:", err);
+        }
       } finally {
         setLoading(false);
       }
@@ -119,12 +106,13 @@ export default function PermitSearch({
   }
 
   const showRecommendations = query.trim().length < 2;
-  const hasResults = results.length > 0;
+  const visibleResults = showRecommendations ? [] : results;
+  const hasResults = visibleResults.length > 0;
 
   return (
     <>
       {/* Backdrop */}
-      {focused && (
+      {focused && variant === "full" && (
         <div
           className="fixed inset-0 bg-black/40 z-30"
           onClick={() => setFocused(false)}
@@ -134,7 +122,11 @@ export default function PermitSearch({
       {/* Search container */}
       <div ref={wrapperRef} className="relative z-40">
         {/* Input bar */}
-        <div className="flex items-center bg-white rounded-full shadow-lg border border-slate-200 px-4 py-3">
+        <div
+          className={`flex items-center rounded-full border border-slate-200 bg-white ${
+            variant === "header" ? "px-3 py-2" : "px-4 py-3 shadow-lg"
+          }`}
+        >
           <Search className="w-4 h-4 text-slate-400 shrink-0" />
           <input
             ref={inputRef}
@@ -142,8 +134,8 @@ export default function PermitSearch({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setFocused(true)}
-            placeholder="Search permits: TIMS, EBC Permit, Drone..."
-            className="w-full bg-transparent text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none px-3"
+            placeholder="Search permits: E-TIMS, Drone Clearances, EBC Permit, Heritage entry fees..."
+            className="w-full min-w-0 bg-transparent text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none px-3"
           />
           {loading && (
             <div className="w-4 h-4 border-2 border-sky-600 border-t-transparent rounded-full animate-spin shrink-0" />
@@ -160,7 +152,13 @@ export default function PermitSearch({
 
         {/* Dropdown — only when focused */}
         {focused && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[70vh] overflow-y-auto">
+          <div
+            className={`absolute top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl max-h-[70vh] overflow-y-auto ${
+              variant === "header"
+                ? "left-0 w-[26rem] max-w-[calc(100vw-2rem)]"
+                : "left-0 right-0"
+            }`}
+          >
             {/* STATE: recommendations (empty query) */}
             {showRecommendations && (
               <>
@@ -206,12 +204,12 @@ export default function PermitSearch({
                   </h3>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { slug: "entry", name: "Entry Permit" },
+                      { slug: "entry", name: "Entry & Visa" },
                       { slug: "trekking", name: "Trekking" },
                       { slug: "climbing", name: "Climbing" },
                       { slug: "special", name: "Special" },
                     ].map((cat) => {
-                      const Icon = CATEGORY_ICONS[cat.slug] ?? FileText;
+                      const Icon = PERMIT_CATEGORY_ICONS[cat.slug] ?? FileText;
                       return (
                         <Link
                           key={cat.slug}
@@ -234,7 +232,7 @@ export default function PermitSearch({
             {/* STATE: search results */}
             {!showRecommendations && hasResults && (
               <ul className="divide-y divide-slate-100">
-                {results.map((r) => (
+                {visibleResults.map((r) => (
                   <li key={r.id}>
                     <Link
                       href={r.url}

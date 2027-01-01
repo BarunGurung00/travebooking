@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getSectionByKey } from "@/lib/sections";
 import { buildBreadcrumb, poiCategoryKey, type GeoRow } from "@/lib/geo";
@@ -11,6 +12,63 @@ import PoiInfo from "@/app/components/poi/PoiInfo";
 import TrekDetail from "@/app/components/poi/TrekDetail";
 import ReviewForm from "@/app/components/review/ReviewForm";
 import ReviewList, { type ReviewWithUser } from "@/app/components/review/ReviewList";
+import SimilarTreks from "@/app/components/treks/SimilarTreks";
+import { rankSimilar } from "@/lib/similarTreks";
+import { getTrekPageData } from "@/lib/trekPageData";
+import { toRateRows } from "@/lib/permitRates";
+import { SITE_URL } from "@/lib/site";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const match = slug.match(/^Trek_Review-g(\d+)-d(\d+)-(.+)$/);
+  if (!match) return {};
+
+  const poiId = Number(match[2]);
+  const poi = await prisma.poi.findUnique({
+    where: { poiId },
+    include: {
+      geo: true,
+      trekDetail: true,
+      photos: { orderBy: [{ isCover: "desc" }, { sortOrder: "asc" }], take: 1 },
+    },
+  });
+  if (!poi || poi.category !== "trek" || !poi.trekDetail) return {};
+
+  const detail = poi.trekDetail;
+  const title =
+    detail.seoTitle ??
+    `${poi.name} — ${detail.durationDays} days, ${detail.maxAltitudeM.toLocaleString()} m | MyHimalayanTrip`;
+  const description =
+    detail.seoDescription ??
+    poi.description ??
+    `${poi.name} in ${poi.geo.name}: itinerary, permits, costs, best season and safety.`;
+  const url = `${SITE_URL}/Trek_Review-g${poi.geo.geoId}-d${poi.poiId}-${poi.slug}`;
+  const image = poi.photos[0]?.url ?? `/treks/${poi.slug}-1.webp`;
+  const absoluteImage = image.startsWith("http") ? image : `${SITE_URL}${image}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title,
+      description,
+      url,
+      type: "article",
+      images: [{ url: absoluteImage, alt: poi.name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [absoluteImage],
+    },
+  };
+}
 
 export default async function CatchAllPage({
   params,
@@ -126,7 +184,7 @@ async function renderGeoPage(match: RegExpMatchArray) {
 // ═══════════════════════════════════════════════════
 
 async function renderPoiPage(match: RegExpMatchArray) {
-  const [, categoryKey, geoIdStr, poiIdStr, slug] = match;
+  const [, , geoIdStr, poiIdStr, slug] = match;
   const geoIdNum = Number(geoIdStr);
   const poiIdNum = Number(poiIdStr);
   if (!Number.isFinite(geoIdNum) || !Number.isFinite(poiIdNum)) notFound();
@@ -154,12 +212,77 @@ async function renderPoiPage(match: RegExpMatchArray) {
 
   // ─── TREK BRANCH ───
   if (poi.category === "trek" && poi.trekDetail) {
+    const permitSlugsForTrek = Array.isArray(poi.trekDetail.requiredPermitSlugs)
+      ? (poi.trekDetail.requiredPermitSlugs as string[])
+      : [];
+
+    const [trekCandidates, savedCount, pageData, permitRows] = await Promise.all([
+      prisma.poi.findMany({
+        where: { category: "trek", poiId: { not: poi.poiId } },
+        select: {
+          poiId: true,
+          geoId: true,
+          slug: true,
+          name: true,
+          rating: true,
+          price: true,
+          trekDetail: {
+            select: {
+              durationDays: true,
+              difficulty: true,
+              maxAltitudeM: true,
+              accommodationType: true,
+              requiredPermitSlugs: true,
+            },
+          },
+          geo: { select: { name: true } },
+          photos: { select: { url: true }, orderBy: { sortOrder: "asc" }, take: 1 },
+        },
+      }),
+      prisma.wishlist.count({ where: { poiId: poi.poiId } }),
+      getTrekPageData(poi.poiId),
+      prisma.permit.findMany({
+        where: { slug: { in: permitSlugsForTrek } },
+        select: { slug: true, name: true, costDetails: true, requirements: true },
+      }),
+    ]);
+
+    if (!pageData) notFound();
+
+    const similarTreks = rankSimilar(pageData.poi, trekCandidates, 3);
+    const trekPoi = { ...pageData.poi, trekDetail: pageData.detail };
+
+    const breadcrumbJsonLd = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "Treks", item: `${SITE_URL}/Treks` },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: poi.geo.name,
+          item: `${SITE_URL}/Tourism-g${poi.geo.geoId}-${poi.geo.slug}`,
+        },
+        { "@type": "ListItem", position: 4, name: poi.name },
+      ],
+    };
+
     return (
       <>
-        <TrekDetail poi={poi as any} />
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-          <ReviewForm poiId={poi.poiId} />
-          <ReviewList reviews={reviews as ReviewWithUser[]} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+        <TrekDetail poi={trekPoi} savedCount={savedCount} trekSections={pageData.sections} photos={pageData.photos} permitRates={toRateRows(
+          permitSlugsForTrek
+            .map((slug) => permitRows.find((permit) => permit.slug === slug))
+            .filter((permit): permit is (typeof permitRows)[number] => Boolean(permit))
+        )} />
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 min-w-0">
+          <SimilarTreks treks={similarTreks} />
         </div>
       </>
     );
@@ -176,7 +299,7 @@ async function renderPoiPage(match: RegExpMatchArray) {
   const geoChain = await buildBreadcrumb(geo as GeoRow);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full">
+    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <Breadcrumb
         items={[
           ...geoChain,

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import PermitSearch from "@/app/components/permits/PermitSearch";
+import PermitSearchBand from "@/app/components/permits/PermitSearchBand";
+import FloatingSavedPermits from "@/app/components/permits/FloatingSavedPermits";
 
 const POPULAR_SLUGS = [
     "e-tims-registration",
@@ -14,23 +15,6 @@ export default async function PermitsLayout({
 }: {
     children: React.ReactNode;
 }) {
-    const popularPermits = await prisma.permit.findMany({
-        where: {
-            type: "permit",
-            slug: { in: POPULAR_SLUGS },
-        },
-        include: {
-            parent: {
-                include: {
-                    parent: {
-                        select: { slug: true, name: true },
-                    },
-                },
-            },
-        },
-    });
-
-
     const popularPermitsRaw = await prisma.permit.findMany({
         where: {
             type: "permit",
@@ -67,16 +51,42 @@ export default async function PermitsLayout({
             };
         });
 
+    // Options for the floating "My saved permits" widget.
+    const allPermits = await prisma.permit.findMany({
+        where: { type: "permit" },
+        select: {
+            name: true,
+            slug: true,
+            parent: {
+                select: {
+                    slug: true,
+                    parent: { select: { slug: true } },
+                },
+            },
+        },
+        orderBy: { name: "asc" },
+    });
+
+    const savedPermitOptions = allPermits.flatMap((permit) => {
+        const categorySlug = permit.parent?.parent?.slug;
+        const subcategorySlug = permit.parent?.slug;
+        if (!categorySlug || !subcategorySlug) return [];
+        return [
+            {
+                slug: permit.slug,
+                name: permit.name,
+                href: `/Nepal-Permits/${categorySlug}/${subcategorySlug}/${permit.slug}`,
+            },
+        ];
+    });
+
     return (
         <>
-            {/* Sticky search bar below site header */}
-            <div className="sticky top-16 z-40 bg-[#f8f9fa]">
-                <div className="max-w-3xl mx-auto px-4 py-3">
-                    <PermitSearch popularPermits={orderedPopular} />
-                </div>
-            </div>
+            <PermitSearchBand popularPermits={orderedPopular} />
 
             {children}
+
+            <FloatingSavedPermits permits={savedPermitOptions} />
         </>
     );
 }

@@ -22,8 +22,6 @@ export const SEASON_OPTIONS = [
 
 export const SORT_OPTIONS = [
   { key: "popular", label: "Popular" },
-  { key: "price-asc", label: "Price: Low to High" },
-  { key: "price-desc", label: "Price: High to Low" },
   { key: "duration-asc", label: "Duration: Short to Long" },
   { key: "duration-desc", label: "Duration: Long to Short" },
   { key: "difficulty-asc", label: "Difficulty: Easy → Strenuous" },

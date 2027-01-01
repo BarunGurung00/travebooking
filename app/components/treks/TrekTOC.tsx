@@ -1,29 +1,34 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { List } from "lucide-react";
+import { scrollToTrekSection, type TrekSectionLink } from "@/lib/trekSections";
 
-const SECTIONS = [
-  { id: "overview", label: "Overview" },
-  { id: "start-end", label: "Start & End" },
-  { id: "seasons", label: "Best Time to Trek" },
-  { id: "route", label: "Route Summary" },
-  { id: "itinerary", label: "Day-by-Day Itinerary" },
-  { id: "costs", label: "Costs & Budget" },
-  { id: "training", label: "Difficulty & Training" },
-  { id: "packing", label: "Packing & Food" },
-  { id: "safety", label: "Safety & Altitude" },
-  { id: "faqs", label: "Logistics & FAQs" },
-];
+export default function TrekTOC({ sections }: { sections: TrekSectionLink[] }) {
+  const [active, setActive] = useState<string>(sections[0]?.id ?? "");
 
-export default function TrekTOC() {
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      // Offset by 100px to account for the sticky header
-      const y = element.getBoundingClientRect().top + window.scrollY - 100;
-      window.scrollTo({ top: y, behavior: "smooth" });
-    }
-  };
+  // Highlight the section currently under the sticky header.
+  useEffect(() => {
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        let current = sections[0]?.id ?? "";
+        for (const section of sections) {
+          const element = document.getElementById(section.id);
+          if (element && element.getBoundingClientRect().top <= 130) current = section.id;
+        }
+        setActive(current);
+      });
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [sections]);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -31,16 +36,24 @@ export default function TrekTOC() {
         <List className="w-4 h-4 text-slate-500" /> On this page
       </h3>
       <ul className="space-y-1.5 text-sm text-slate-600">
-        {SECTIONS.map((section) => (
-          <li key={section.id}>
-            <button
-              onClick={() => scrollToSection(section.id)}
-              className="hover:text-sky-600 hover:underline transition-colors text-left"
-            >
-              {section.label}
-            </button>
-          </li>
-        ))}
+        {sections.map((section) => {
+          const isActive = section.id === active;
+          return (
+            <li key={section.id}>
+              <button
+                onClick={() => scrollToTrekSection(section.id)}
+                aria-current={isActive ? "location" : undefined}
+                className={`w-full border-l-2 py-0.5 pl-2 text-left transition-colors ${
+                  isActive
+                    ? "border-sky-500 font-bold text-sky-700"
+                    : "border-transparent hover:text-sky-600"
+                }`}
+              >
+                {section.label}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

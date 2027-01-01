@@ -1,201 +1,533 @@
-"use client";
-
-import React, { useState } from "react";
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import SearchBox from "./components/SearchBox";
+import { connection } from "next/server";
 import {
-  Bus,
-  MapPinHouse,
-  ScrollText,
-  Footprints,
-  Map,
-  HotelIcon,
-  Sparkles,
-  PlaneIcon
+  ArrowRight,
+  ArrowUpRight,
+  Plane,
 } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { getRegion } from "@/lib/regions";
+import {
+  formatPermitDate,
+  permitHref,
+  readCostDetails,
+  type PermitPhotoCardData,
+} from "@/lib/permitDisplay";
+import HomeHero from "@/app/components/home/HomeHero";
+import CompactTrekCard from "@/app/components/home/CompactTrekCard";
+import AIPlannerCard from "@/app/components/home/AIPlannerCard";
+import { trekHref } from "@/app/components/home/trekCardData";
+import PermitDirectoryCard from "@/app/components/permits/PermitDirectoryCard";
 
-type TabKey =
-  | "destinations"
-  | "hotels"
-  | "treks"
-  | "transports"
-  | "plan-with-ai"
-  | "permits";
-
-type TabConfig = {
-  key: TabKey;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  heading: string;
-  route: string;
+export const metadata: Metadata = {
+  title: "MyHimalayanTrip — Treks, permits and trip planning for Nepal",
+  description:
+    "Find your next Nepal trek, check permit fees, compare flights and plan a day-by-day itinerary with AI.",
 };
 
-const TABS: TabConfig[] = [
-  {
-    key: "destinations",
-    label: "Destinations",
-    icon: MapPinHouse,
-    heading: "Find your next Himalayan destination",
-    route: "/Destinations",
-  },
-  {
-    key: "hotels",
-    label: "Flights",
-    icon: PlaneIcon,
-    heading: "Flight across Nepal",
-    route: "/Flights",
-  },
-  {
-    key: "treks",
-    label: "Treks",
-    icon: Footprints,
-    heading: "Search trekking routes across Nepal",
-    route: "/Treks",
-  },
-  {
-    key: "transports",
-    label: "Transports",
-    icon: Bus,
-    heading: "Book buses, flights & jeeps",
-    route: "/Transport",
-  },
-  {
-    key: "plan-with-ai",
-    label: "Plan with AI",
-    icon: Sparkles,   // or Bot, or Compass — pick from lucide-react
-    heading: "Plan your Nepal trip with AI",
-    route: "/PlanWithAI",
-  },
-  {
-    key: "permits",
-    label: "Visa & Permits",
-    icon: ScrollText,
-    heading: "Nepal visa, TIMS & trekking permits",
-    route: "/Nepal-Permits",
-  },
+const FEATURED_TREK_SLUGS = [
+  "everest-base-camp-trek",
+  "annapurna-circuit-trek",
+  "manaslu-circuit-trek",
 ];
 
-const DIRECTORY = [
-  {
-    href: "/Destinations",
-    title: "Destinations",
-    copy: "Cities and hubs from Kathmandu to Namche.",
-  },
-  {
-    href: "/Treks",
-    title: "Treks",
-    copy: "Everest, Annapurna, Mustang, and more.",
-  },
-  {
-    href: "/Hotels",
-    title: "Hotels",
-    copy: "Lodges and guest houses on the trail.",
-  },
-  {
-    href: "/Transport",
-    title: "Transport",
-    copy: "Tourist buses and mountain flights.",
-  },
-  {
-    href: "/PlanWithAI",
-    title: "Plan with AI",
-    copy: "AI-powered trip planning.",
-  },
-  {
-    href: "/Nepal-Permits",
-    title: "Permits",
-    copy: "TIMS and national park entry.",
-  },
+const FEATURED_PERMIT_SLUGS = [
+  "e-tims-registration",
+  "sagarmatha-national-park",
+  "annapurna-conservation-area",
+  "manaslu",
 ];
 
-export default function Home() {
-  const [activeTab, setActiveTab] = useState<TabKey>("destinations");
-  const currentTab = TABS.find((t) => t.key === activeTab)!;
+const PERMIT_MATRIX_SLUGS = [
+  "everest-base-camp-trek",
+  "annapurna-circuit-trek",
+  "manaslu-circuit-trek",
+];
+
+type Season = {
+  key: "winter" | "spring" | "autumn";
+  label: string;
+  heading: string;
+  blurb: string;
+};
+
+const SEASONS: Record<number, Season> = {
+  12: {
+    key: "winter",
+    label: "Winter",
+    heading: "Winter trails, quiet teahouses.",
+    blurb:
+      "Clear skies, quiet trails and the lower routes at their best — high passes stay snowbound.",
+  },
+  1: {
+    key: "winter",
+    label: "Winter",
+    heading: "Winter trails, quiet teahouses.",
+    blurb:
+      "Clear skies, quiet trails and the lower routes at their best — high passes stay snowbound.",
+  },
+  2: {
+    key: "winter",
+    label: "Winter",
+    heading: "Winter trails, quiet teahouses.",
+    blurb:
+      "Clear skies, quiet trails and the lower routes at their best — high passes stay snowbound.",
+  },
+  3: {
+    key: "spring",
+    label: "Spring",
+    heading: "Spring trails, rhododendrons in bloom.",
+    blurb:
+      "The classic season: warming days, flowering forests and long mountain views.",
+  },
+  4: {
+    key: "spring",
+    label: "Spring",
+    heading: "Spring trails, rhododendrons in bloom.",
+    blurb:
+      "The classic season: warming days, flowering forests and long mountain views.",
+  },
+  5: {
+    key: "spring",
+    label: "Spring",
+    heading: "Spring trails, rhododendrons in bloom.",
+    blurb:
+      "The classic season: warming days, flowering forests and long mountain views.",
+  },
+  9: {
+    key: "autumn",
+    label: "Autumn",
+    heading: "Autumn trails, the clearest views.",
+    blurb:
+      "Post-monsoon skies and crisp air — the busiest and most reliable season of the year.",
+  },
+  10: {
+    key: "autumn",
+    label: "Autumn",
+    heading: "Autumn trails, the clearest views.",
+    blurb:
+      "Post-monsoon skies and crisp air — the busiest and most reliable season of the year.",
+  },
+  11: {
+    key: "autumn",
+    label: "Autumn",
+    heading: "Autumn trails, the clearest views.",
+    blurb:
+      "Post-monsoon skies and crisp air — the busiest and most reliable season of the year.",
+  },
+};
+
+function seasonKeysOf(trek: { trekDetail?: { bestSeasons?: unknown } | null }) {
+  const seasons = trek.trekDetail?.bestSeasons;
+  return Array.isArray(seasons) ? seasons.map((value) => String(value).toLowerCase()) : [];
+}
+
+export default async function Home() {
+  // The seasonal rail depends on today's month, so render this page per request.
+  await connection();
+
+  const [treks, permits, latestVerified] = await Promise.all([
+    prisma.poi.findMany({
+      where: { category: "trek", trekDetail: { isNot: null } },
+      select: {
+        poiId: true,
+        geoId: true,
+        slug: true,
+        name: true,
+        rating: true,
+        description: true,
+        photos: {
+          select: { url: true },
+          orderBy: { sortOrder: "asc" },
+          take: 1,
+        },
+        trekDetail: {
+          select: {
+            durationDays: true,
+            difficulty: true,
+            maxAltitudeM: true,
+            region: true,
+            bestSeasons: true,
+            requiredPermitSlugs: true,
+            accommodationType: true,
+            coverImage: true,
+            routeSummary: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: [{ rating: "desc" }, { poiId: "asc" }],
+    }),
+    prisma.permit.findMany({
+      where: { type: "permit" },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        imageSrc: true,
+        imageAlt: true,
+        imageCredit: true,
+        costDetails: true,
+        validity: true,
+        lastVerified: true,
+        parent: {
+          select: {
+            slug: true,
+            name: true,
+            parent: { select: { slug: true, name: true } },
+          },
+        },
+      },
+      orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+    }),
+    prisma.permit.aggregate({
+      where: { type: { in: ["category", "subcategory", "permit"] } },
+      _max: { lastVerified: true },
+    }),
+  ]);
+
+  const publishedTreks = treks.filter(
+    (trek) => trek.trekDetail && trek.trekDetail.status !== "draft"
+  );
+  const treksBySlug = new Map(publishedTreks.map((trek) => [trek.slug, trek]));
+
+  // Curated featured order with a graceful fallback to the best-rated treks.
+  const featuredTreks: typeof publishedTreks = [];
+  const seenFeatured = new Set<number>();
+  for (const slug of FEATURED_TREK_SLUGS) {
+    const trek = treksBySlug.get(slug);
+    if (trek && !seenFeatured.has(trek.poiId)) {
+      featuredTreks.push(trek);
+      seenFeatured.add(trek.poiId);
+    }
+  }
+  for (const trek of publishedTreks) {
+    if (featuredTreks.length >= 3) break;
+    if (!seenFeatured.has(trek.poiId)) {
+      featuredTreks.push(trek);
+      seenFeatured.add(trek.poiId);
+    }
+  }
+
+  // Permits are small enough to read once; the hub uses the same shape.
+  const permitBySlug = new Map<
+    string,
+    { name: string; href: string; row: (typeof permits)[number] }
+  >();
+  for (const permit of permits) {
+    const categorySlug = permit.parent?.parent?.slug;
+    const subcategorySlug = permit.parent?.slug;
+    if (!categorySlug || !subcategorySlug) continue;
+    permitBySlug.set(permit.slug, {
+      name: permit.name,
+      href: permitHref(categorySlug, subcategorySlug, permit.slug),
+      row: permit,
+    });
+  }
+
+  const featuredPermits = FEATURED_PERMIT_SLUGS.flatMap((slug) => {
+    const entry = permitBySlug.get(slug);
+    const permit = entry?.row;
+    if (!entry || !permit?.imageSrc || !permit.parent?.parent) return [];
+    const costs = readCostDetails(permit.costDetails);
+    const firstCost = costs[0];
+    const fee = firstCost
+      ? `${firstCost.label ? `${firstCost.label}: ` : ""}${firstCost.value}`
+      : null;
+    const card: PermitPhotoCardData = {
+      name: permit.name,
+      slug: permit.slug,
+      href: entry.href,
+      imageSrc: permit.imageSrc,
+      imageAlt: permit.imageAlt,
+      imageCredit: permit.imageCredit,
+      description: permit.description,
+      fee,
+      validity: permit.validity,
+      categoryName: permit.parent.parent.name,
+    };
+    return [card];
+  });
+
+  // "Right now" uses the same season labels stored on each trek.
+  const monthNumber = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Kathmandu",
+      month: "numeric",
+    }).format(new Date())
+  );
+  const monthName = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kathmandu",
+    month: "long",
+  }).format(new Date());
+  const season = SEASONS[monthNumber];
+  const seasonalTreks = season
+    ? publishedTreks
+        .filter((trek) =>
+          seasonKeysOf(trek).some((label) => label.includes(season.key))
+        )
+        .slice(0, 4)
+    : [];
+
+  // Compact trek → permits lookup for three headline routes.
+  const permitMatrix = PERMIT_MATRIX_SLUGS.flatMap((slug) => {
+    const trek = treksBySlug.get(slug);
+    if (!trek?.trekDetail) return [];
+    const permitSlugs = Array.isArray(trek.trekDetail.requiredPermitSlugs)
+      ? (trek.trekDetail.requiredPermitSlugs as unknown[]).filter(
+          (value): value is string => typeof value === "string"
+        )
+      : [];
+    const required = permitSlugs.flatMap((permitSlug) => {
+      const permit = permitBySlug.get(permitSlug);
+      return permit ? [permit] : [];
+    });
+    if (required.length === 0) return [];
+    return [
+      {
+        name: trek.name,
+        href: trekHref(trek),
+        permits: required.map((permit) => ({
+          name: permit.name,
+          href: permit.href,
+        })),
+      },
+    ];
+  });
+
+  const latestVerifiedLabel = latestVerified._max.lastVerified
+    ? formatPermitDate(latestVerified._max.lastVerified)
+    : null;
+
+  const popular = [
+    ...["everest-base-camp-trek", "annapurna-circuit-trek", "langtang-valley-trek"].flatMap(
+      (slug) => {
+        const trek = treksBySlug.get(slug);
+        return trek
+          ? [{ label: trek.name.replace(/ Trek$/, ""), href: trekHref(trek) }]
+          : [];
+      }
+    ),
+    { label: "TIMS & permits", href: "/Nepal-Permits" },
+  ];
 
   return (
     <div className="flex flex-col">
-      <section className="bg-slate-600 text-white relative py-16">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-35"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1920&q=80')`,
-          }}
-        />
+      <HomeHero
+        popular={popular}
+        trekCount={publishedTreks.length}
+        permitCount={permits.length}
+      />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center mt-5">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold bg-sky-500/20 text-sky-400 border border-sky-500/30 mb-3">
-            Nepal&apos;s Official Travel & Treks Guide
-          </span>
-
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight">
-            Where to? Explore Nepal&apos;s{" "}
-            <span className="text-sky-400">Himalayas</span>
-          </h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-xl mx-auto">
-            Discover verified trekking teahouses, bus schedules, permits, and
-            reviews.
-          </p>
-
-          <h2 className="mt-10 mb-10 text-2xl sm:text-5xl font-black text-white drop-shadow-md tracking-tight">
-            {currentTab.heading}
-          </h2>
-
-          <div className="mt-5 flex justify-center">
-            <div className="inline-flex flex-wrap justify-center gap-1 bg-white/10 backdrop-blur-md border border-white/15 rounded-full p-1">
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-full transition-all ${isActive
-                      ? "bg-white text-sky-700 shadow-sm"
-                      : "text-white/85 hover:text-white hover:bg-white/10"
-                      }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {tab.label}
-                  </button>
-                );
-              })}
+      <section id="featured-treks" className="bg-white pb-12 pt-4 sm:pb-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600">
+                Start here
+              </p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Featured treks
+              </h2>
             </div>
+            <Link
+              href="/Treks"
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 transition-colors hover:text-sky-800"
+            >
+              Browse all treks
+              <ArrowUpRight className="w-4 h-4" />
+            </Link>
           </div>
 
-          <div className="mt-6">
-            <SearchBox />
+          <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+            {featuredTreks.slice(0, 3).map((trek) => (
+              <CompactTrekCard
+                key={trek.poiId}
+                trek={trek}
+                regionName={getRegion(trek.trekDetail?.region).name}
+              />
+            ))}
+            <AIPlannerCard />
           </div>
-
-          <p className="mt-3 text-[11px] text-white/60 font-medium">
-            Popular: Everest Base Camp · Annapurna Circuit · Kathmandu → Pokhara
-          </p>
-          <Link
-            href={currentTab.route}
-            className="inline-block mt-4 text-xs font-extrabold text-sky-300 hover:text-white"
-          >
-            Browse all {currentTab.label.toLowerCase()} →
-          </Link>
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 w-full">
-        <span className="text-xs font-extrabold text-sky-600 uppercase tracking-wider">
-          Directories
-        </span>
-        <h2 className="text-2xl font-black text-slate-900 mt-1 mb-6">
-          Plan the trail, stay, and permits
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {DIRECTORY.map((item) => (
+      {season && seasonalTreks.length > 0 && (
+        <section id="right-now" className="bg-[#f8f9fa] py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600">
+                  Right now · {monthName}
+                </p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  {season.heading}
+                </h2>
+                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-500">
+                  {season.blurb}
+                </p>
+              </div>
+              <Link
+                href="/Treks"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 transition-colors hover:text-sky-800"
+              >
+                All {publishedTreks.length} treks
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+              {seasonalTreks.map((trek) => (
+                <CompactTrekCard
+                  key={trek.poiId}
+                  trek={trek}
+                  regionName={getRegion(trek.trekDetail?.region).name}
+                  badge={season.label}
+                />
+              ))}
+              {seasonalTreks.length < 4 && (
+                <Link href="/Treks" className="group block">
+                  <div className="flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white">
+                    <ArrowUpRight className="h-6 w-6 text-sky-600 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </div>
+                  <div className="pt-2">
+                    <h3 className="text-[14px] font-bold text-slate-900 group-hover:text-sky-700 sm:text-[15px]">
+                      See all {publishedTreks.length} treks
+                    </h3>
+                    <p className="mt-1 text-[11px] text-slate-500 sm:text-xs">
+                      Filter by region, season and difficulty
+                    </p>
+                  </div>
+                </Link>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section id="permits" className="bg-white py-12 sm:py-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600">
+                Permits &amp; paperwork
+              </p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Paperwork, sorted.
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-500">
+                TIMS, park entry and restricted-area permits — with fees by
+                nationality and who arranges them.
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-2 sm:items-end">
+              {latestVerifiedLabel && (
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                  Fees checked {latestVerifiedLabel}
+                </span>
+              )}
+              <Link
+                href="/Nepal-Permits"
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-sky-600 transition-colors hover:text-sky-800"
+              >
+                Check all {permits.length} permits
+                <ArrowUpRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          {featuredPermits.length > 0 && (
+            <div className="-mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+              {featuredPermits.map((permit) => (
+                <PermitDirectoryCard key={permit.slug} permit={permit} />
+              ))}
+            </div>
+          )}
+
+          {permitMatrix.length > 0 && (
+            <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Permits for the treks you&apos;re eyeing
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    A quick look at what each route needs.
+                  </p>
+                </div>
+                <Link
+                  href="/Nepal-Permits#treks"
+                  className="text-xs font-bold text-sky-600 hover:text-sky-800"
+                >
+                  Permits by trek →
+                </Link>
+              </div>
+              <ul className="mt-4 divide-y divide-slate-200">
+                {permitMatrix.map((row) => (
+                  <li
+                    key={row.href}
+                    className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <Link
+                      href={row.href}
+                      className="text-sm font-bold text-slate-900 hover:text-sky-700"
+                    >
+                      {row.name}
+                    </Link>
+                    <div className="flex flex-wrap gap-1.5">
+                      {row.permits.map((permit) => (
+                        <Link
+                          key={permit.href}
+                          href={permit.href}
+                          className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:border-sky-300 hover:text-sky-700"
+                        >
+                          {permit.name}
+                        </Link>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section id="flights" className="bg-[#f8f9fa] py-12 sm:py-16">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600">
+              <Plane className="w-4 h-4" />
+              Flights
+            </p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              Fly in. Trek out.
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-500">
+              Search flights to Kathmandu and across Nepal, then get straight to
+              the trail.
+            </p>
             <Link
-              key={item.href}
-              href={item.href}
-              className="bg-white border border-slate-200 rounded-2xl p-5 hover:border-sky-300 transition-colors"
+              href="/Flights"
+              className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-sky-600"
             >
-              <h3 className="font-extrabold text-slate-900">{item.title}</h3>
-              <p className="text-sm text-slate-500 mt-1">{item.copy}</p>
+              Find flights
+              <ArrowRight className="w-4 h-4" />
             </Link>
-          ))}
+          </div>
+
+          <div className="relative aspect-[16/9] overflow-hidden rounded-2xl bg-slate-200">
+            <Image
+              src="/images/hero/hero-4.webp"
+              alt="A Himalayan ridge at dawn"
+              fill
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="object-cover"
+            />
+          </div>
         </div>
       </section>
     </div>

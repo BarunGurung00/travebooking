@@ -66,6 +66,51 @@ body {
     ) border-box;
 }
 
+/* Same animation, but transparent — for the header over the hero photo */
+.ai-glow-dark {
+  position: relative;
+  background: transparent;
+  border: 1.5px solid transparent;
+  background-image:
+    linear-gradient(transparent, transparent),
+    conic-gradient(
+      from var(--ai-angle),
+      rgba(255, 255, 255, 0.25) 0deg,
+      rgba(255, 255, 255, 0.25) 300deg,
+      #38bdf8 340deg,
+      #c084fc 360deg
+    );
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  animation:
+    ai-border-orbit 3s linear infinite,
+    ai-glow-pulse 2s ease-in-out infinite;
+}
+
+.ai-glow-dark:hover {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.12)),
+    conic-gradient(
+      from var(--ai-angle),
+      rgba(255, 255, 255, 0.35) 0deg,
+      rgba(255, 255, 255, 0.35) 300deg,
+      #38bdf8 340deg,
+      #c084fc 360deg
+    );
+}
+
+/* Rainbow travels through the icon only — no border, no pill background */
+@keyframes ai-hue {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
+.ai-sparkle-rainbow {
+  color: #0ea5e9;
+  animation: ai-hue 4s linear infinite;
+}
+
 @keyframes ai-sparkle-glow {
   0%, 100% {
     transform: scale(1) rotate(0deg);
@@ -113,4 +158,24 @@ input:-webkit-autofill:active{
     -webkit-box-shadow: 0 0 0 30px white inset !important;
     -webkit-text-fill-color: #1e293b !important; /* text-slate-800 */
     transition: background-color 5000s ease-in-out 0s;
+}
+/* Readable white text over photography (header, hero overlays). */
+.text-over-photo {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65), 0 0 12px rgba(0, 0, 0, 0.35);
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Trek page: full-bleed content cards on phones, cards on desktop. */
+@media (max-width: 1023px) {
+  .trek-sections > div,
+  .trek-rail-cards > div:not(.keep-card) {
+    margin-left: -1rem;
+    margin-right: -1rem;
+    border-left-width: 0;
+    border-right-width: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }

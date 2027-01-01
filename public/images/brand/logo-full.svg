@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100" width="320" height="100" role="img" aria-label="My Himalayan Trip .com">
+  <circle cx="50" cy="50" r="49" fill="#0EA5E9" stroke="#0284C7" stroke-width="2.2"/>
+  <path d="M2 100 L14 60 L26 72 L42 44 L56 70 L70 54 L82 74 L92 62 L98 100 Z" fill="#FFFFFF"/>
+  <path d="M42 44 L46 60" stroke="#0EA5E9" stroke-width="1.7"/>
+  <path d="M70 54 L75 70" stroke="#0EA5E9" stroke-width="1.7"/>
+  <path d="M14 60 L19 74" stroke="#0EA5E9" stroke-width="1.7"/>
+  <path d="M8 68 C28 48 48 33 66 26" fill="none" stroke="#FBBF24" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M58 48 L98 10 L82 44 L74 34 Z" fill="#FBBF24"/>
+  <text x="116" y="60" font-family="Helvetica Neue, Arial, sans-serif" font-size="30" letter-spacing="-0.3">
+    <tspan font-weight="700" fill="#0F172A">My</tspan>
+    <tspan font-weight="700" fill="#0284C7" dx="6">Himalayan</tspan>
+    <tspan font-weight="700" fill="#0F172A" dx="6">Trip</tspan>
+    <tspan font-weight="400" fill="#94A3B8" dx="4">.com</tspan>
+  </text>
+</svg>

@@ -1,6 +1,8 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import { Bookmark, Heart } from "lucide-react";
 import ProfileForm from "@/app/components/profile/ProfileForm";
 
 export default async function ProfilePage() {
@@ -19,6 +21,7 @@ export default async function ProfilePage() {
       image: true,
       createdAt: true,
       role: true,
+      _count: { select: { wishlist: true, savedPermits: true } },
     },
   });
 
@@ -62,6 +65,30 @@ export default async function ProfilePage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Saved card */}
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Link
+          href="/Saved?tab=treks"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-sky-300 hover:shadow-sm"
+        >
+          <span className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
+            <Heart className="h-4 w-4 text-sky-600" aria-hidden />
+            Saved treks &amp; places
+          </span>
+          <span className="text-lg font-black text-slate-900">{user._count.wishlist}</span>
+        </Link>
+        <Link
+          href="/Saved?tab=permits"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-sky-300 hover:shadow-sm"
+        >
+          <span className="flex items-center gap-2 text-sm font-extrabold text-slate-800">
+            <Bookmark className="h-4 w-4 text-sky-600" aria-hidden />
+            Saved permits
+          </span>
+          <span className="text-lg font-black text-slate-900">{user._count.savedPermits}</span>
+        </Link>
       </div>
 
       {/* Edit form */}

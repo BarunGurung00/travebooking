@@ -1,18 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, MapPin, Shield, Mountain, Users, FileText } from "lucide-react";
-
-const ICON_MAP: Record<string, any> = {
-  tims: FileText,
-  "protected-area": Mountain,
-  "restricted-area": Shield,
-  "local-municipality": MapPin,
-  "trekking-peaks": Mountain,
-  "expedition-peaks": Mountain,
-  drone: Shield,
-  filming: FileText,
-  heritage: MapPin,
-  adventure: Users,
-};
+import { ChevronRight, FileText } from "lucide-react";
+import { PERMIT_SUBCATEGORY_ICONS } from "@/lib/permitIcons";
 
 export default function PermitSubCategoryCard({
   categorySlug,
@@ -20,10 +8,15 @@ export default function PermitSubCategoryCard({
   permitCount,
 }: {
   categorySlug: string;
-  subcategory: { name: string; slug: string; description: string | null };
+  subcategory: {
+    name: string;
+    slug: string;
+    description: string | null;
+    examples?: string[];
+  };
   permitCount: number;
 }) {
-  const Icon = ICON_MAP[subcategory.slug] ?? FileText;
+  const Icon = PERMIT_SUBCATEGORY_ICONS[subcategory.slug] ?? FileText;
 
   return (
     <Link
@@ -39,9 +32,14 @@ export default function PermitSubCategoryCard({
           <ChevronRight className="w-5 h-5 text-slate-300 group-hover:text-sky-600 transition-colors shrink-0" />
         </div>
         <p className="text-sm text-slate-500 mt-1">
-          {subcategory.description ?? ""}
+          {subcategory.description ?? "Yet to be added"}
         </p>
-        <p className="text-xs font-bold text-sky-600 mt-3">
+        {subcategory.examples && subcategory.examples.length > 0 && (
+          <p className="mt-1.5 line-clamp-2 text-[11px] leading-4 text-slate-400">
+            Examples: {subcategory.examples.join(", ")}
+          </p>
+        )}
+        <p className="text-xs font-bold text-sky-600 mt-2">
           {permitCount} {permitCount === 1 ? "permit" : "permits"}
         </p>
       </div>

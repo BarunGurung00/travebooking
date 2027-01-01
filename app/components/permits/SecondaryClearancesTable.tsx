@@ -1,11 +1,11 @@
-import { Plane, Video, Landmark, Zap } from "lucide-react";
+import { Drone, Clapperboard, Ticket, Kayak } from "lucide-react";
 import type { SecondaryClearance } from "@/app/Nepal-Permits/content";
 
 const ICON_MAP = {
-  drone: Plane,
-  video: Video,
-  landmark: Landmark,
-  activity: Zap,
+  drone: Drone,
+  video: Clapperboard,
+  landmark: Ticket,
+  activity: Kayak,
 };
 
 export default function SecondaryClearancesTable({

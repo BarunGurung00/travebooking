@@ -23,7 +23,9 @@ model User {
   sessions      Session[]
   wishlist      Wishlist[]
   savedPlans    SavedPlan[]
+  savedPermits  SavedPermit[]
   chats         Chat[]
+  permitFeedback PermitFeedback[]
 
 }
 
@@ -98,7 +100,9 @@ model Poi {
   
   reviews     Review[]
   wishlist Wishlist[]
-  trekDetail  TrekDetail? 
+  trekDetail  TrekDetail?
+  trekSections TrekSection[]
+  photos      TrekPhoto[]
 
   @@unique([geoId, slug])
   @@index([geoId, category])
@@ -136,27 +140,169 @@ model Permit {
   aliases      Json?
   quickSummary Json?
   costDetails  Json?
+  /// Per-nationality requirement flags: { foreigner, saarc, nepali } — null = unknown.
+  requirements Json?
+  /// Who can obtain it: "self" | "agency" | "both" (null = unknown).
+  arrangedBy   String?
+  /// Minimum party size for the permit (null = unknown).
+  minGroup     Int?
+  /// Whether a licensed guide is required (null = unknown).
+  guideRequired Boolean?
+  /// Free-text note about group size / guide rules.
+  groupNote    String?  @db.Text
+  /// Explicit guide-to-climber ratio rule (e.g. 2026 2:1 rule).
+  guideRatio   String?
+  /// Refundable garbage-deposit requirement.
+  garbageDeposit String? @db.Text
+  /// Free-text rule for children (e.g. "Under 10 free for park entry").
+  childPolicy  String?  @db.Text
+  /// Free-text rule for NRN card holders.
+  nrnPolicy    String?  @db.Text
+  /// Optional extension / multi-day pass rule.
+  extensionRule String? @db.Text
+  /// Ordered approval chain: { steps: string[]; leadTimeDays: string }.
+  approvalChain Json?
+  /// Overlap / warning notes: { replaces?, combineWith?, warnings?, links? }.
+  overlapNotes  Json?
   whereToGet   Json?
+  /// How location cards relate: any_one | in_sequence | region_dependent | agency_only.
+  locationMode String?
+  /// Time model: flat_entry | per_day | per_week | fixed_window | custom.
+  durationType String?
+  /// Base validity window in days, when the permit is duration-based.
+  baseDurationDays Int?
+  /// Maximum validity/extension cap in days, when applicable.
+  maxDurationDays Int?
+  /// Optional re-entry clarification shown with validity.
+  reentryRule String? @db.Text
+  /// Optional payment method line shown under the price strip.
+  paymentMethod String? @db.Text
+  /// Optional lead-time text, e.g. "10–14 business days".
+  advanceNoticeDays String?
+  /// Nationalities that must apply for a visa in advance (JSON string[]).
+  advanceNationalities Json?
+  /// Optional note shown with the advance-application list.
+  advanceApplicationNote String? @db.Text
   documents    Json?
   validity     String?
+  /// Permit-level VAT/surcharge note (rate rows may also carry one).
+  vatNote      String?  @db.Text
   notes        String?  @db.Text
   relatedSlugs Json?
+  /// Optional curated trek links, in addition to TrekDetail.requiredPermitSlugs.
+  relatedTrekSlugs Json?
 
   longDescription  String?   @db.Text
   imageSrc         String?
   imageCaption     String?
+  imageAlt         String?
+  imageCredit      String?
   whoNeeds         Json?
   whoDoesnt        Json?
   checkedAt        Json?
+  /// Checkpoint / verification locations (array of strings).
+  checkpoints      Json?
   faqs             Json?
   lastVerified     DateTime?
 
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  savedByUsers SavedPermit[]
+  rates        PermitRate[]
+  images       PermitImage[]
+  locations    PermitLocation[]
+  feedback     PermitFeedback[]
+
   @@unique([parentId, slug])
   @@index([type])
   @@index([parentId])
+}
+
+/// Structured fee rows for a permit: nationality × season × duration/unit.
+model PermitRate {
+  id            Int      @id @default(autoincrement())
+  permitId      Int
+  permit        Permit   @relation(fields: [permitId], references: [id], onDelete: Cascade)
+
+  nationality   String   @default("any") // any | foreigner | saarc | indian | chinese | nepali
+  label         String?  // e.g. "15 days", "Individual (FIT)", "First 10 days"
+  season        String?  // e.g. "autumn", "off-season" (null = any season)
+  days          Int?
+  amount        Float?
+  extraDayAmount Float?
+  currency      String?  // NPR | USD
+  unit          String?  // e.g. "per person", "per person per week"
+  vatNote       String?  @db.Text // e.g. "excl. 13% VAT"
+  note          String?  @db.Text
+  displayOrder  Int      @default(0)
+
+  @@index([permitId, displayOrder])
+  @@index([permitId, nationality])
+}
+
+/// Multiple document/landmark photos for a permit. Document photos are the
+/// "What it looks like" gallery; landmark is the clean destination image.
+model PermitImage {
+  id           Int      @id @default(autoincrement())
+  permitId     Int
+  permit       Permit   @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  kind         String   @default("document") // document | landmark
+  src          String
+  alt          String?
+  caption      String?  @db.Text
+  credit       String?
+  displayOrder Int      @default(0)
+
+  @@index([permitId, kind, displayOrder])
+}
+
+/// Physical office / counter / checkpoint cards for "Where to get it".
+model PermitLocation {
+  id           Int      @id @default(autoincrement())
+  permitId     Int
+  permit       Permit   @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  name         String
+  role         String?
+  arrangedBy   String?
+  imageSrc     String?
+  imageAlt     String?
+  mapsUrl      String?
+  hours        String?
+  paymentNote  String?
+  note         String?  @db.Text
+  displayOrder Int      @default(0)
+
+  @@index([permitId, displayOrder])
+}
+
+model PermitFeedback {
+  id        Int      @id @default(autoincrement())
+  permitId  Int
+  permit    Permit   @relation(fields: [permitId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type      String   // wrong_price | rule_changed | office_hours | broken_link
+  note      String?  @db.Text
+  status    String   @default("new")
+  createdAt DateTime @default(now())
+
+  @@index([permitId, createdAt])
+  @@index([userId])
+}
+
+model SavedPermit {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  permitId  Int
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permit Permit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permitId])
+  @@index([userId, createdAt])
+  @@index([permitId])
 }
 
 model Wishlist {
@@ -192,6 +338,28 @@ model TrekDetail {
   itinerarySource     String?   // "ai:<model>" or "manual"
   itineraryGeneratedAt DateTime?
   requiredPermitSlugs Json?
+  /// Route variants: [{ label, permitSlugs }] — e.g. EBC via Jiri adds GCAP.
+  permitVariants      Json?
+
+  // Route facts (nullable: older rows stay untouched)
+  startAltitudeM      Int?
+  endAltitudeM        Int?
+  highPointName       String?
+  highPointM          Int?
+  destinationName     String?
+  /// Trekking region shown on listings (e.g. "Everest / Khumbu Region").
+  region              String?
+  destinationM        Int?
+  routeType           String?
+  maxSleepingM        Int?
+  guideRequired       Boolean?
+  difficultyNote      String?  @db.Text
+
+  // Editorial / publishing
+  status              String   @default("published")
+  verifiedAt          DateTime?
+  seoTitle            String?
+  seoDescription      String?  @db.Text
 
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
@@ -240,4 +408,53 @@ model Chat {
   updatedAt DateTime @updatedAt
 
   @@index([userId, updatedAt])
+}
+
+/// Anonymous "was this page helpful?" feedback. Generic target so permits and
+/// guides can reuse the same table without another migration.
+model ContentFeedback {
+  id         Int      @id @default(autoincrement())
+  targetType String   // "trek" | "permit" | "guide"
+  targetId   Int
+  helpful    Boolean
+  reasons    Json?
+  visitorId  String   // random cookie id, no PII
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  @@unique([targetType, targetId, visitorId])
+  @@index([targetType, targetId])
+}
+
+
+/// Per-trek editorial sections (getting there, accommodation, safety, route).
+/// Headings live in the UI; all facts come from here so they stay data-driven.
+model TrekSection {
+  id         Int      @id @default(autoincrement())
+  poiId      Int
+  poi        Poi      @relation(fields: [poiId], references: [poiId], onDelete: Cascade)
+  key        String   // "route" | "getting-there" | "accommodation" | "safety"
+  data       Json
+  isDemo     Boolean  @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([poiId, key])
+  @@index([poiId])
+}
+
+
+/// Photos for a trek, stored as paths/URLs so nothing depends on filename conventions.
+model TrekPhoto {
+  id        Int      @id @default(autoincrement())
+  poiId     Int
+  poi       Poi      @relation(fields: [poiId], references: [poiId], onDelete: Cascade)
+  url       String
+  alt       String?
+  sortOrder Int      @default(0)
+  isCover   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([poiId, sortOrder])
 }

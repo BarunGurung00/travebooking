@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async rewrites() {
+    return [
+      { source: "/nepal-permits", destination: "/Nepal-Permits" },
+      { source: "/nepal-permits/:path*", destination: "/Nepal-Permits/:path*" },
+    ];
+  },
 };
 
 export default nextConfig;

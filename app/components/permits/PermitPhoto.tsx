@@ -8,10 +8,14 @@ export default function PermitPhoto({
   name,
   imageSrc,
   caption,
+  alt,
+  credit,
 }: {
   name: string;
   imageSrc?: string | null;
   caption?: string;
+  alt?: string | null;
+  credit?: string | null;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -30,7 +34,7 @@ export default function PermitPhoto({
           >
             <img
               src={imageSrc}
-              alt={name}
+              alt={alt ?? name}
               className="w-full aspect-[4/3] object-cover"
             />
             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
@@ -39,9 +43,11 @@ export default function PermitPhoto({
               </div>
             </div>
           </button>
-          {caption && (
+          {(caption || credit) && (
             <p className="text-xs text-slate-500 mt-3 max-w-md leading-relaxed">
               {caption}
+              {caption && credit ? " · " : ""}
+              {credit ? `Photo: ${credit}` : ""}
             </p>
           )}
         </>

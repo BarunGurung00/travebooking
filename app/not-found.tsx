@@ -20,10 +20,10 @@ export default function NotFound() {
           Home
         </Link>
         <Link
-          href="/Destinations"
+          href="/Treks"
           className="border border-slate-200 bg-white font-extrabold text-sm px-5 py-2.5 rounded-xl text-slate-800"
         >
-          Destinations
+          Treks
         </Link>
       </div>
     </main>

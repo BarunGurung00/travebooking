@@ -1,12 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, Mountain, Lock, Globe, Plane } from "lucide-react";
-
-const ICON_MAP: Record<string, any> = {
-  entry: Globe,
-  trekking: Mountain,
-  climbing: Mountain,
-  special: Lock,
-};
+import { ChevronRight, MountainSnow } from "lucide-react";
+import { PERMIT_CATEGORY_ICONS } from "@/lib/permitIcons";
 
 export default function PermitCategoryCard({
   category,
@@ -15,7 +9,7 @@ export default function PermitCategoryCard({
   category: { name: string; slug: string; description: string | null };
   childCount: number;
 }) {
-  const Icon = ICON_MAP[category.slug] ?? Mountain;
+  const Icon = PERMIT_CATEGORY_ICONS[category.slug] ?? MountainSnow;
 
   return (
     <Link

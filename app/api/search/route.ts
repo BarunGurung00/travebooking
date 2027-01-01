@@ -33,6 +33,28 @@ export async function GET(req: Request) {
     },
   });
 
+  // ─── Search permits ───
+  const permits = await prisma.permit.findMany({
+    where: {
+      type: "permit",
+      name: { contains: q },
+    },
+    take: 6,
+    orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      parent: {
+        select: {
+          slug: true,
+          name: true,
+          parent: { select: { slug: true, name: true } },
+        },
+      },
+    },
+  });
+
   // ─── Build unified results ───
   const results = [
     ...geos.map((g) => ({
@@ -53,6 +75,20 @@ export async function GET(req: Request) {
       url: poiUrl(p, p.geo),
       subtitle: `${p.category} · ${p.geo.name}`,
     })),
+    ...permits.flatMap((permit) => {
+      const categorySlug = permit.parent?.parent?.slug;
+      const subcategorySlug = permit.parent?.slug;
+      if (!categorySlug || !subcategorySlug) return [];
+      return [{
+        type: "permit" as const,
+        id: permit.id,
+        name: permit.name,
+        type_detail: "permit",
+        slug: permit.slug,
+        url: `/Nepal-Permits/${categorySlug}/${subcategorySlug}/${permit.slug}`,
+        subtitle: `permit · ${permit.parent?.parent?.name ?? "Permits"}`,
+      }];
+    }),
   ];
 
   return NextResponse.json({ results });

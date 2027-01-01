@@ -1,0 +1,1 @@
+ALTER TABLE `Permit` ADD COLUMN `arrangedBy` VARCHAR(191) NULL;

@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
-import { User, Calendar, Map, Heart, LogOut } from "lucide-react";
+import { User, Calendar, Map, Heart, LogOut, Bookmark } from "lucide-react";
 
-export default function AuthButtons() {
+export default function AuthButtons({ overHero = false }: { overHero?: boolean }) {
   const { data: session, status } = useSession();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -104,6 +104,15 @@ export default function AuthButtons() {
               Wishlist
             </Link>
 
+            <Link
+              href="/Saved"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-sky-50 hover:text-sky-700 transition-colors"
+            >
+              <Bookmark className="w-4 h-4" />
+              Saved
+            </Link>
+
             {/* Sign out */}
             <button
               onClick={() => signOut({ callbackUrl: "/" })}
@@ -123,7 +132,11 @@ export default function AuthButtons() {
     <div className="flex items-center gap-2">
       <Link
         href="/login"
-        className="text-xs font-bold text-slate-700 hover:text-sky-600 px-3 py-1.5 rounded-full hover:bg-slate-100 transition-colors"
+        className={`text-xs font-bold px-3 py-1.5 rounded-full transition-colors ${
+          overHero
+            ? "text-white text-over-photo hover:bg-white/15"
+            : "text-slate-700 hover:text-sky-600 hover:bg-slate-100"
+        }`}
       >
         Log in
       </Link>

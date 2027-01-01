@@ -639,6 +639,35 @@ const TREKS: TrekSeed[] = [
   },
 ];
 
+/**
+ * Region slug per trek poiId (used by the Permits by trek grouping and the
+ * trek listing). Values are the canonical slugs from lib/regions.ts; display
+ * names/subtitles live there. Kept out of the per-trek blocks so a re-seed
+ * stays additive.
+ */
+const TREK_REGION_BY_POI: Record<number, string> = {
+  100001: "everest",
+  100002: "everest",
+  100003: "everest",
+  100004: "everest",
+  100005: "everest",
+  100006: "annapurna",
+  100007: "annapurna",
+  100008: "annapurna",
+  100009: "annapurna",
+  100010: "annapurna",
+  100011: "mustang",
+  100012: "annapurna",
+  100013: "annapurna",
+  100014: "langtang",
+  100015: "langtang",
+  100016: "langtang",
+  100017: "manaslu",
+  100018: "manaslu",
+  100019: "eastern-himalayas",
+  100020: "eastern-himalayas",
+};
+
 export async function seedTreks(prisma: PrismaClient) {
   console.log(`\n🥾 Seeding ${TREKS.length} treks + TrekDetail rows...`);
 
@@ -691,6 +720,7 @@ export async function seedTreks(prisma: PrismaClient) {
           durationDays: trek.detail.durationDays,
           difficulty: trek.detail.difficulty,
           maxAltitudeM: trek.detail.maxAltitudeM,
+          region: TREK_REGION_BY_POI[trek.poiId] ?? null,
           distanceKm: trek.detail.distanceKm ?? null,
           startPoint: trek.detail.startPoint,
           endPoint: trek.detail.endPoint,
@@ -705,6 +735,7 @@ export async function seedTreks(prisma: PrismaClient) {
           durationDays: trek.detail.durationDays,
           difficulty: trek.detail.difficulty,
           maxAltitudeM: trek.detail.maxAltitudeM,
+          region: TREK_REGION_BY_POI[trek.poiId] ?? null,
           distanceKm: trek.detail.distanceKm ?? null,
           startPoint: trek.detail.startPoint,
           endPoint: trek.detail.endPoint,

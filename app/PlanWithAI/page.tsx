@@ -418,7 +418,7 @@ export default function PlanWithAIPage() {
       )}
 
       {/* Ready-made plans */}
-      <div className="max-w-[1200px] w-full flex-1">
+      <div id="samples" className="max-w-[1200px] w-full flex-1 scroll-mt-24">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-slate-900">Ready-made plans</h2>
           <p className="text-xs font-semibold text-slate-400">Open one, then make it yours</p>
