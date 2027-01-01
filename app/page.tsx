@@ -5,7 +5,11 @@ import { connection } from "next/server";
 import {
   ArrowRight,
   ArrowUpRight,
+  Compass,
+  PencilLine,
   Plane,
+  Plus,
+  Sparkles,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getRegion } from "@/lib/regions";
@@ -118,6 +122,24 @@ const SEASONS: Record<number, Season> = {
       "Post-monsoon skies and crisp air — the busiest and most reliable season of the year.",
   },
 };
+
+const AI_FEATURES = [
+  {
+    icon: Compass,
+    title: "Explore",
+    copy: "A day-by-day timeline of your trip.",
+  },
+  {
+    icon: PencilLine,
+    title: "Edit",
+    copy: "Reorder, change or remove any stop.",
+  },
+  {
+    icon: Plus,
+    title: "Make it yours",
+    copy: "Add your own places, notes and days.",
+  },
+];
 
 function seasonKeysOf(trek: { trekDetail?: { bestSeasons?: unknown } | null }) {
   const seasons = trek.trekDetail?.bestSeasons;
@@ -493,6 +515,78 @@ export default async function Home() {
               </ul>
             </div>
           )}
+        </div>
+      </section>
+
+      <section
+        id="plan-with-ai"
+        className="border-t border-slate-100 bg-white py-12 sm:py-16"
+      >
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12 lg:px-8">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+            <Image
+              src="/images/home/planner-editor.webp"
+              alt="The MyHimalayanTrip itinerary editor showing a two-day Pokhara plan next to a map"
+              width={1600}
+              height={858}
+              sizes="(min-width: 1024px) 50vw, 100vw"
+              className="h-auto w-full rounded-xl"
+            />
+          </div>
+
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600">
+              <Sparkles className="w-4 h-4 ai-sparkle-rainbow ai-sparkle" />
+              Plan with AI
+            </p>
+            <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Explore it. Edit it.
+              <br />
+              <span className="text-sky-600">Make it yours.</span>
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-500 sm:text-base">
+              Tell us your dates, pace and what you want to see. We draft a
+              day-by-day Nepal itinerary — then you can reorder days, swap stops,
+              add your own places and save it.
+            </p>
+
+            <div className="mt-5 space-y-3">
+              {AI_FEATURES.map((feature) => {
+                const Icon = feature.icon;
+                return (
+                  <div key={feature.title} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {feature.title}
+                      </p>
+                      <p className="text-xs leading-relaxed text-slate-500">
+                        {feature.copy}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                href="/PlanWithAI"
+                className="inline-flex items-center gap-1.5 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-sky-600"
+              >
+                Plan with AI
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/PlanWithAI#samples"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:border-sky-300 hover:text-sky-700"
+              >
+                Try a sample itinerary
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
